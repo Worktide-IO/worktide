@@ -127,8 +127,19 @@ final class BatchOperationsController
                 continue;
             }
 
+            $setFields = $operation === 'set' ? $this->guardBilled($class, $fields, $entity) : [];
+            // A billed TimeEntry is frozen except for un-billing it
+            // (TimeEntryBilledGuardListener would 403 the whole flush) —
+            // skip it like any other item the caller may not change.
+            if ($operation === 'set' && $entity instanceof TimeEntry && $entity->isBilled()
+                && array_diff(array_keys($setFields), ['isBilled']) !== []
+            ) {
+                $skipped++;
+                continue;
+            }
+
             match ($operation) {
-                'set' => $this->applySet($entity, $class, $this->guardBilled($class, $fields, $entity)),
+                'set' => $this->applySet($entity, $class, $setFields),
                 'archive' => $this->applyArchive($entity, true),
                 'unarchive' => $this->applyArchive($entity, false),
                 'delete' => $this->applyDelete($entity),
