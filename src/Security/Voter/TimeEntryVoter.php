@@ -19,12 +19,14 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  * Time entry access:
  *  - Author of the entry → grants depend on the `time_entry.*_own` matrix
  *    capabilities (so a workspace can revoke e.g. delete-own without
- *    touching others). Locked entries are always undeletable.
+ *    touching others). Locked entries are undeletable for the author and
+ *    read-only unless the author also holds `time_entry.update_others`.
  *  - Non-author with the matching `time_entry.*_others` capability → allowed.
  *  - Workspace owner short-circuits via PermissionResolver.
+ *  - Billed entries are undeletable for everyone.
  *
- * Once Phase 2 lands a Time-Entry-Approval workflow, "locked" entries become
- * read-only to authors and only managers can re-open them.
+ * Field-level rules (frozen billed entries, who may move `isLocked`) live in
+ * {@see \App\EventSubscriber\TimeEntryBilledGuardListener}.
  */
 final class TimeEntryVoter extends Voter
 {
@@ -51,8 +53,24 @@ final class TimeEntryVoter extends Voter
         $workspace = $subject->getWorkspace();
         $isOwn = $subject->getUser()->getId()?->equals($user->getId()) === true;
 
+        // A billed entry is part of an invoice: nobody deletes it, the
+        // workspace owner included. Un-bill it first (TimeEntryBilledGuardListener
+        // governs that flip), then delete.
+        if ($attribute === WorktidePermission::DELETE && $subject->isBilled()) {
+            return false;
+        }
+
         if ($isOwn) {
             if ($attribute === WorktidePermission::DELETE && $subject->isLocked()) {
+                return false;
+            }
+            // Locked = closed accounting period: read-only for the author
+            // unless the author is a manager (e.g. the owner's own entries).
+            // The guard listener enforces the same rule per field; denying
+            // here gives the batch endpoint a clean "skipped" instead of a 403.
+            if ($attribute === WorktidePermission::EDIT && $subject->isLocked()
+                && !$this->permissions->can($user, Capability::TimeEntryUpdateOthers, $workspace)
+            ) {
                 return false;
             }
             return match ($attribute) {
