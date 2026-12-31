@@ -33,7 +33,7 @@ jobs:
     name: composer audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
@@ -55,7 +55,7 @@ jobs:
     container:
       image: semgrep/semgrep:1.190.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Report-only: findings are triaged in the Security tab instead of
       # breaking the build (several rules are noisy, e.g. var-in-href on
@@ -82,7 +82,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build production image
         run: docker build --target frankenphp_prod -t worktide-api:scan .
