@@ -45,7 +45,7 @@ RUN install-php-extensions \
 	;
 
 # supercronic — reliable cron runner for the scheduler role (no root cron daemon)
-ARG SUPERCRONIC_VERSION=v0.2.33
+ARG SUPERCRONIC_VERSION=v0.2.52
 ARG TARGETARCH
 RUN SUPERCRONIC_URL="https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${TARGETARCH:-amd64}" \
 	&& curl -fsSLo /usr/local/bin/supercronic "$SUPERCRONIC_URL" \
@@ -96,6 +96,14 @@ ENV APP_ENV=prod
 ENV FRANKENPHP_CONFIG=""
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+# The FrankenPHP base ships a full C toolchain (gcc/g++, libc6-dev, kernel
+# headers). Extensions are already compiled in frankenphp_base, so prod needs
+# none of it — dropping it removes ~60 kernel-header CVEs from the image scan
+# and the compiler from the runtime attack surface.
+RUN set -eux; \
+	apt-get purge -y --auto-remove linux-libc-dev libc6-dev; \
+	rm -rf /var/lib/apt/lists/*
 COPY --link frankenphp/conf.d/20-app.prod.ini $PHP_INI_DIR/conf.d/
 COPY --link frankenphp/worker.Caddyfile /etc/frankenphp/
 
