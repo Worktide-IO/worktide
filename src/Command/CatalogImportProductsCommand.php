@@ -159,7 +159,7 @@ final class CatalogImportProductsCommand extends Command
         $product->setSku($record['sku'] ?? null);
         $product->setPriceCents(isset($record['priceCents']) ? (int) $record['priceCents'] : null);
         $product->setCurrency($record['currency'] ?? null);
-        $product->setStockQty(isset($record['stockQty']) ? (float) $record['stockQty'] : null);
+        $product->setStockQty(isset($record['stockQty']) && is_numeric($record['stockQty']) ? (string) $record['stockQty'] : null);
         $product->setExternalIds($record['externalIds'] ?? null);
 
         $syncedAt = $record['syncedAt'] ?? null;

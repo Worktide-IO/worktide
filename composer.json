@@ -12,6 +12,7 @@
         "anthropic-ai/sdk": "^0.31.0",
         "api-platform/doctrine-orm": "^4.3",
         "api-platform/symfony": "^4.3",
+        "brick/money": "^0.15.2",
         "doctrine/doctrine-bundle": "^3.2",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.6",

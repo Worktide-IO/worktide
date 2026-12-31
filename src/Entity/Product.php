@@ -157,10 +157,14 @@ class Product implements TranslatableInterface, TaggableInterface
     #[ORM\Column(length: 3, nullable: true)]
     private ?string $currency = null;
 
-    /** Current available stock quantity — volatile; kept as a column so it stays sort/filterable. */
+    /**
+     * Current available stock quantity — volatile; kept as a column so it
+     * stays sort/filterable. Exact decimal (four places, e.g. "12.5000"), not
+     * a float: 0.1 + 0.2 must not drift once stock movements add up (E5).
+     */
     #[ApiProperty]
-    #[ORM\Column(type: 'float', nullable: true)]
-    private ?float $stockQty = null;
+    #[ORM\Column(type: 'decimal', precision: 15, scale: 4, nullable: true)]
+    private ?string $stockQty = null;
 
     /**
      * External identifiers keyed by source system, for reconciliation with several
@@ -287,8 +291,24 @@ class Product implements TranslatableInterface, TaggableInterface
     public function getCurrency(): ?string { return $this->currency; }
     public function setCurrency(?string $c): self { $this->currency = $c !== null ? strtolower($c) : null; return $this; }
 
-    public function getStockQty(): ?float { return $this->stockQty; }
-    public function setStockQty(?float $q): self { $this->stockQty = $q; return $this; }
+    public function getStockQty(): ?string { return $this->stockQty; }
+
+    /** Accepts numbers too (imports, old clients); stored normalised to four decimals. */
+    public function setStockQty(string|int|float|null $q): self
+    {
+        if ($q === null || $q === '') {
+            $this->stockQty = null;
+            return $this;
+        }
+        if (\is_string($q) && !is_numeric($q)) {
+            throw new \InvalidArgumentException(\sprintf('Stock quantity "%s" is not a number.', $q));
+        }
+        // Floats go through their shortest round-trip string ("0.1", not 0.1000000000000000055…).
+        $this->stockQty = (string) \Brick\Math\BigDecimal::of(\is_float($q) ? var_export($q, true) : (string) $q)
+            ->toScale(4, \Brick\Math\RoundingMode::HalfUp);
+
+        return $this;
+    }
 
     /** @return array<string, string>|null */
     public function getExternalIds(): ?array { return $this->externalIds; }
