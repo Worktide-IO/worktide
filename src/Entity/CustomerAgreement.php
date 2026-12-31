@@ -121,7 +121,7 @@ class CustomerAgreement implements TaggableInterface
 
     /** @var Collection<int, CustomerAgreementRevision> */
     #[ORM\OneToMany(mappedBy: 'agreement', targetEntity: CustomerAgreementRevision::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['versionNo' => 'ASC'])]
+    #[ORM\OrderBy(['versionNo' => \SortDirection::Ascending])]
     private Collection $revisions;
 
     #[ORM\Column(type: 'text', nullable: true)]

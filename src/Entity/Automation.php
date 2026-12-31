@@ -87,7 +87,7 @@ class Automation
 
     /** @var Collection<int, AutomationAction> */
     #[ORM\OneToMany(targetEntity: AutomationAction::class, mappedBy: 'automation', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $actions;
 
     public function __construct()

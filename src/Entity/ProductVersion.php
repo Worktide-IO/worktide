@@ -87,7 +87,7 @@ class ProductVersion
 
     /** @var Collection<int, ProductFeature> */
     #[ORM\OneToMany(mappedBy: 'version', targetEntity: ProductFeature::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC', 'name' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending, 'name' => \SortDirection::Ascending])]
     private Collection $features;
 
     public function __construct()

@@ -86,7 +86,7 @@ class CustomerAgreementRevision
 
     /** @var Collection<int, AgreementLineItem> */
     #[ORM\OneToMany(mappedBy: 'revision', targetEntity: AgreementLineItem::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $lineItems;
 
     public function __construct()

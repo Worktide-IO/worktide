@@ -76,7 +76,7 @@ class Workflow
 
     /** @var Collection<int, Automation> */
     #[ORM\OneToMany(targetEntity: Automation::class, mappedBy: 'workflow', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $automations;
 
     public function __construct()

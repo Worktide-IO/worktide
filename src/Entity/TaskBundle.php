@@ -73,7 +73,7 @@ class TaskBundle
 
     /** @var Collection<int, TaskTemplate> */
     #[ORM\OneToMany(targetEntity: TaskTemplate::class, mappedBy: 'bundle', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $taskTemplates;
 
     public function __construct()
