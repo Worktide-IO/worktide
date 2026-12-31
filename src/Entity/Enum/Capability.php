@@ -47,6 +47,22 @@ enum Capability: string
     // reserving the accounting-relevant billed status for finance/admins.
     case TimeEntryToggleBilledOwn = 'time_entry.toggle_billed_own';
 
+    // --- ERP (docs/erp-plan.md) ----------------------------------------
+    // Only effective in workspaces that have the matching module enabled.
+    // Drafting is everyday work; anything that becomes legally binding or
+    // touches money and stock corrections is reserved for admins by default.
+    case CatalogManage = 'catalog.manage';                  // articles, attributes, attribute sets, prices
+    case SalesDocumentCreate = 'sales_document.create';     // quotes, orders, invoices as drafts
+    case SalesDocumentPost = 'sales_document.post';         // finalise (book) and send — immutable afterwards (GoBD)
+    case SalesDocumentCancel = 'sales_document.cancel';     // cancellation invoices, credit notes
+    case PaymentManage = 'payment.manage';                  // incoming payments, bank import, dunning
+    case AccountingExport = 'accounting.export';            // DATEV / Lexoffice hand-over
+    case InventoryBook = 'inventory.book';                  // goods receipt, delivery, transfer
+    case InventoryAdjust = 'inventory.adjust';              // stocktaking and corrections
+    case PurchasingCreate = 'purchasing.create';            // purchase orders as drafts
+    case PurchasingApprove = 'purchasing.approve';          // release purchase orders to suppliers
+    case CommerceManage = 'commerce.manage';                // sales channels, listings, mappings
+
     // --- Files & comments --------------------------------------------
     case FileUpload = 'file.upload';
     case FileDeleteOthers = 'file.delete_others';
