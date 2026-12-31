@@ -254,7 +254,7 @@ final class LeadActionsController
         if (!$lead instanceof Lead) {
             throw new NotFoundHttpException();
         }
-        if (!$this->security->isGranted(WorktidePermission::EDIT, $lead->getWorkspace())) {
+        if (!$this->security->isGranted(WorktidePermission::EDIT, $lead)) {
             throw new AccessDeniedHttpException();
         }
         /** @var User $user */

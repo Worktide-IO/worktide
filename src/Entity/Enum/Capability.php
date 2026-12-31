@@ -47,6 +47,14 @@ enum Capability: string
     // reserving the accounting-relevant billed status for finance/admins.
     case TimeEntryToggleBilledOwn = 'time_entry.toggle_billed_own';
 
+    // --- Acquisition (leads) ------------------------------------------
+    // Working the pipeline — create leads, document contacts, move stages,
+    // maintain contacts and next steps — is everyday sales work, so it is
+    // granted to members by default. Deleting a lead (and its history) is
+    // split out. Configuring the stages themselves stays a workspace setting.
+    case LeadUpdate = 'lead.update';
+    case LeadDelete = 'lead.delete';
+
     // --- Files & comments --------------------------------------------
     case FileUpload = 'file.upload';
     case FileDeleteOthers = 'file.delete_others';

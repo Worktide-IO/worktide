@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Lead;
 
+use App\Entity\Enum\Capability;
 use App\Entity\Enum\LeadActivityType;
 use App\Entity\Enum\LeadStageOutcome;
 use App\Entity\Enum\WorkspaceMemberRole;
@@ -11,6 +12,7 @@ use App\Entity\Lead;
 use App\Entity\LeadActivity;
 use App\Entity\LeadContact;
 use App\Entity\LeadPipelineStage;
+use App\Entity\RolePermissionOverride;
 use App\Entity\User;
 use App\Entity\Workspace;
 use App\Tests\Support\TenantFixtureTrait;
@@ -165,13 +167,98 @@ final class LeadAcquisitionTest extends WebTestCase
         self::assertSame(400, $this->responseStatus(), 'a stage of another workspace is "unknown", never applied');
     }
 
-    public function testMemberCannotSetStage(): void
+    public function testMemberCanSetStage(): void
     {
         $ctx = $this->seed();
         $this->apiPost('/v1/leads/' . $ctx['lead']->getId()?->toRfc4122() . '/stage', $this->jwt($ctx['member']), [
             'stage' => $this->stageNamed($ctx['ws'], 'Termin')->getId()?->toRfc4122(),
         ]);
+        self::assertSame(200, $this->responseStatus(), 'working the pipeline is member work (lead.update)');
+    }
+
+    public function testRevokedLeadUpdateBlocksMember(): void
+    {
+        $ctx = $this->seed();
+        $this->revoke($ctx['ws'], WorkspaceMemberRole::Member, Capability::LeadUpdate);
+
+        $this->apiPost('/v1/leads/' . $ctx['lead']->getId()?->toRfc4122() . '/stage', $this->jwt($ctx['member']), [
+            'stage' => $this->stageNamed($ctx['ws'], 'Termin')->getId()?->toRfc4122(),
+        ]);
         self::assertSame(403, $this->responseStatus());
+        $this->apiPatch('/v1/leads/' . $ctx['lead']->getId()?->toRfc4122(), $this->jwt($ctx['member']), ['notes' => 'x']);
+        self::assertSame(403, $this->responseStatus());
+    }
+
+    public function testGuestCannotEditLead(): void
+    {
+        $ctx = $this->seed();
+        $guest = $this->makeUser('guest-' . uniqid() . '@example.test');
+        $this->makeMember($guest, $ctx['ws'], WorkspaceMemberRole::Guest);
+        $this->em->flush();
+
+        $this->apiPost($this->documentUri($ctx['lead']), $this->jwt($guest), ['type' => 'call', 'summary' => 'x']);
+        self::assertSame(403, $this->responseStatus());
+    }
+
+    public function testMemberCannotDeleteLeadButAdminCan(): void
+    {
+        $ctx = $this->seed();
+        $uri = '/v1/leads/' . $ctx['lead']->getId()?->toRfc4122();
+
+        $this->apiRequest('DELETE', $uri, $this->jwt($ctx['member']));
+        self::assertSame(403, $this->responseStatus(), 'lead.delete is not a member default');
+        $this->apiRequest('DELETE', $uri, $this->jwt($ctx['admin']));
+        self::assertSame(204, $this->responseStatus(), $this->rawBody());
+    }
+
+    public function testMemberCanCreateLeadAndContact(): void
+    {
+        $ctx = $this->seed();
+        $this->apiPost('/v1/leads', $this->jwt($ctx['member']), [
+            'workspace' => '/v1/workspaces/' . $ctx['ws']->getId()?->toRfc4122(),
+            'name' => 'Grünbau Gruppe',
+        ], ld: true);
+        self::assertSame(201, $this->responseStatus(), $this->rawBody());
+
+        $this->apiPost('/v1/lead_contacts', $this->jwt($ctx['member']), [
+            'lead' => '/v1/leads/' . $ctx['lead']->getId()?->toRfc4122(),
+            'workspace' => '/v1/workspaces/' . $ctx['ws']->getId()?->toRfc4122(),
+            'name' => 'Tobias Kern',
+        ], ld: true);
+        self::assertSame(201, $this->responseStatus(), $this->rawBody());
+    }
+
+    public function testOutsiderCannotCreateLeadInForeignWorkspace(): void
+    {
+        $ctx = $this->seed();
+        $outsider = $this->makeUser('intruder-' . uniqid() . '@example.test');
+        $this->makeMember($outsider, $this->makeWorkspace('intruder'), WorkspaceMemberRole::Owner);
+        $this->em->flush();
+
+        $this->apiPost('/v1/leads', $this->jwt($outsider), [
+            'workspace' => '/v1/workspaces/' . $ctx['ws']->getId()?->toRfc4122(),
+            'name' => 'Untergeschoben',
+        ], ld: true);
+        self::assertContains($this->responseStatus(), [400, 403], $this->rawBody());
+        self::assertNull($this->em->getRepository(Lead::class)->findOneBy(['name' => 'Untergeschoben']));
+    }
+
+    public function testOutsiderCannotPostActivityOnForeignLead(): void
+    {
+        $ctx = $this->seed();
+        $outsider = $this->makeUser('intruder-' . uniqid() . '@example.test');
+        $own = $this->makeWorkspace('intruder');
+        $this->makeMember($outsider, $own, WorkspaceMemberRole::Owner);
+        $this->em->flush();
+
+        $this->apiPost('/v1/lead_activities', $this->jwt($outsider), [
+            'lead' => '/v1/leads/' . $ctx['lead']->getId()?->toRfc4122(),
+            'workspace' => '/v1/workspaces/' . $own->getId()?->toRfc4122(),
+            'type' => 'note',
+            'payload' => ['note' => 'untergeschoben'],
+        ], ld: true);
+        self::assertContains($this->responseStatus(), [400, 403], $this->rawBody());
+        self::assertCount(0, $this->activities($ctx['lead'], null));
     }
 
     public function testConvertMovesToWonStage(): void
@@ -328,11 +415,11 @@ final class LeadAcquisitionTest extends WebTestCase
         self::assertSame(400, $this->responseStatus());
     }
 
-    public function testMemberCannotDocument(): void
+    public function testMemberCanDocument(): void
     {
         $ctx = $this->seed();
-        $this->apiPost($this->documentUri($ctx['lead']), $this->jwt($ctx['member']), ['type' => 'call', 'summary' => 'x']);
-        self::assertSame(403, $this->responseStatus());
+        $this->apiPost($this->documentUri($ctx['lead']), $this->jwt($ctx['member']), ['type' => 'call', 'summary' => 'Erstgespräch']);
+        self::assertSame(201, $this->responseStatus(), $this->rawBody());
     }
 
     public function testOutsiderGets404ForForeignLead(): void
@@ -398,6 +485,14 @@ final class LeadAcquisitionTest extends WebTestCase
         $this->em->flush();
 
         return ['ws' => $ws, 'admin' => $admin, 'member' => $member, 'lead' => $lead, 'contact' => $contact];
+    }
+
+    private function revoke(Workspace $ws, WorkspaceMemberRole $role, Capability $capability): void
+    {
+        $override = (new RolePermissionOverride())->setRole($role)->setCapability($capability)->setIsGranted(false);
+        $override->setWorkspace($ws);
+        $this->em->persist($override);
+        $this->em->flush();
     }
 
     private function makeLead(Workspace $ws, string $name): Lead

@@ -43,13 +43,13 @@ use Doctrine\ORM\Mapping as ORM;
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(
             security: "is_granted('ROLE_USER')",
-            securityPostDenormalize: "is_granted('EDIT', object.getLead().getWorkspace())",
+            securityPostDenormalize: "is_granted('EDIT', object.getLead())",
         ),
         new Patch(
-            security: "is_granted('EDIT', object.getWorkspace())",
-            securityPostDenormalize: "is_granted('EDIT', object.getLead().getWorkspace())",
+            security: "is_granted('EDIT', object.getLead())",
+            securityPostDenormalize: "is_granted('EDIT', object.getLead())",
         ),
-        new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
+        new Delete(security: "is_granted('EDIT', object.getLead())"),
     ],
     paginationEnabled: false,
     mercure: true,

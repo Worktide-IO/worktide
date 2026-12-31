@@ -48,6 +48,7 @@ final class DefaultPermissions
                 Capability::TimeEntryUpdateOwn,
                 Capability::TimeEntryToggleBilledOwn,
                 Capability::TimeEntryDeleteOwn,
+                Capability::LeadUpdate,
                 Capability::FileUpload,
                 Capability::CommentCreate,
                 Capability::DocumentCreate,

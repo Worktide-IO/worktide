@@ -63,9 +63,15 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     operations: [
         new GetCollection(security: "is_granted('ROLE_USER')"),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
-        new Post(security: "is_granted('ROLE_USER')"),
-        new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
-        new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
+        new Post(
+            security: "is_granted('ROLE_USER')",
+            securityPostDenormalize: "is_granted('EDIT', object)",
+        ),
+        new Patch(
+            security: "is_granted('EDIT', object)",
+            securityPostDenormalize: "is_granted('EDIT', object)",
+        ),
+        new Delete(security: "is_granted('DELETE', object)"),
     ],
     mercure: true,
 )]
