@@ -38,8 +38,11 @@ class RefreshToken implements RefreshTokenInterface
     #[ORM\Column(type: 'string', length: 255)]
     protected ?string $username = null;
 
-    #[ORM\Column(type: 'datetime')]
-    protected ?\DateTimeInterface $valid = null;
+    // Immutable like the bundle's own mapping: since jwt-refresh-token-bundle
+    // 2.2 the refresh path calls setValid() with a DateTimeImmutable. Same
+    // DATETIME column in MySQL, so no migration.
+    #[ORM\Column(type: 'datetime_immutable')]
+    protected ?\DateTimeImmutable $valid = null;
 
     /**
      * UUID FK to the owning User. Denormalised from username so the
@@ -66,13 +69,12 @@ class RefreshToken implements RefreshTokenInterface
     {
         $this->refreshToken = $refreshToken;
         $this->username = $username;
-        $this->valid = $valid;
+        $this->valid = null !== $valid ? \DateTimeImmutable::createFromInterface($valid) : null;
     }
 
     public static function createForUserWithTtl(string $refreshToken, UserInterface $user, int $ttl): static
     {
-        $valid = new \DateTime();
-        $valid->modify('+' . $ttl . ' seconds');
+        $valid = new \DateTimeImmutable('+' . $ttl . ' seconds');
 
         return new static($refreshToken, $user->getUserIdentifier(), $valid);
     }
@@ -106,7 +108,7 @@ class RefreshToken implements RefreshTokenInterface
 
     public function setValid(\DateTimeInterface $valid): static
     {
-        $this->valid = $valid;
+        $this->valid = \DateTimeImmutable::createFromInterface($valid);
         return $this;
     }
 
