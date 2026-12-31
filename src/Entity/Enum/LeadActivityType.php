@@ -14,5 +14,6 @@ enum LeadActivityType: string
     case Reply = 'reply';
     case ForumPost = 'forum_post';
     case Call = 'call';
+    case Meeting = 'meeting';   // on-site or video appointment
     case Note = 'note';
 }

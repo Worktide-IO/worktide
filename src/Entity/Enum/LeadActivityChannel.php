@@ -12,4 +12,6 @@ enum LeadActivityChannel: string
     case LinkedIn = 'linkedin';
     case Phone = 'phone';
     case Web = 'web';
+    case InPerson = 'in_person';
+    case Video = 'video';
 }

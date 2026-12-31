@@ -7,7 +7,6 @@ namespace App\MessageHandler;
 use App\Entity\Enum\LeadActivityChannel;
 use App\Entity\Enum\LeadActivityType;
 use App\Entity\Enum\LeadSource;
-use App\Entity\Enum\LeadStage;
 use App\Entity\Enum\ResearchMissionStatus;
 use App\Entity\Enum\ResearchObjective;
 use App\Entity\Lead;
@@ -126,7 +125,6 @@ final class RunResearchMissionHandler
                 ->setSource($srcResult?->source ?? LeadSource::WebSearch)
                 ->setSourceUrl($srcUrl)
                 ->setSourceDetail(['provider' => $srcResult?->provider ?? 'llm'])
-                ->setStage(LeadStage::Discovered)
                 ->setDedupeKey($dedupeKey);
             $this->em->persist($lead);
             $this->em->persist(
