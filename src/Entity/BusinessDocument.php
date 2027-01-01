@@ -310,6 +310,16 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $settledOn = null;
 
+    /** Handed to accounting (E4d): the export that booked it, null until then. */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $exportedAt = null;
+
+    /** Dunning notices cancelled after the export: when their reversal was handed over. */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $exportedCancellationAt = null;
+
     /** Invoices: the highest dunning level of a posted notice, 0 when never dunned (DunningState). */
     #[ORM\Column(type: 'smallint', options: ['default' => 0])]
     #[ApiProperty(writable: false)]
@@ -460,6 +470,15 @@ class BusinessDocument
     public function getSettledOn(): ?\DateTimeImmutable { return $this->settledOn; }
 
     /** @internal ReceivableLedger only */
+    public function getExportedAt(): ?\DateTimeImmutable { return $this->exportedAt; }
+    public function getExportedCancellationAt(): ?\DateTimeImmutable { return $this->exportedCancellationAt; }
+
+    /** @internal AccountingExporter only */
+    public function markExported(?\DateTimeImmutable $at): void { $this->exportedAt = $at; }
+
+    /** @internal AccountingExporter only */
+    public function markCancellationExported(?\DateTimeImmutable $at): void { $this->exportedCancellationAt = $at; }
+
     public function getDunnedLevel(): int { return $this->dunnedLevel; }
     public function getDunnedOn(): ?\DateTimeImmutable { return $this->dunnedOn; }
 

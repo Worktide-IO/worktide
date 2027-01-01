@@ -142,7 +142,11 @@ final class PaymentsController
         $user = $this->user();
         $payment = $this->find(Payment::class, $id) ?? throw new NotFoundHttpException('Payment not found.');
         $this->assertAllowed($payment->getWorkspace());
-        $this->recorder->delete($payment, $user);
+        try {
+            $this->recorder->delete($payment, $user);
+        } catch (DocumentRuleException $e) {
+            return $this->problem($e->conflict ? 409 : 422, $e->getMessage(), $e->parameters);
+        }
 
         return new Response(null, 204);
     }

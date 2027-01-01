@@ -100,6 +100,11 @@ class Payment
     #[ORM\Column(type: 'bigint', options: ['default' => 0])]
     private int|string $allocatedMinor = 0;
 
+    /** Handed to accounting (E4d); an exported payment is no longer deleted. */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $exportedAt = null;
+
     /** @var Collection<int, PaymentAllocation> */
     #[ORM\OneToMany(targetEntity: PaymentAllocation::class, mappedBy: 'payment')]
     #[ApiProperty(readable: false)]
@@ -159,4 +164,9 @@ class Payment
     public function setAllocatedMinor(int $allocated): void { $this->allocatedMinor = $allocated; }
 
     public function getCreatedByName(): ?string { return $this->getCreatedByUser()?->getFullName(); }
+
+    public function getExportedAt(): ?\DateTimeImmutable { return $this->exportedAt; }
+
+    /** @internal AccountingExporter only */
+    public function markExported(?\DateTimeImmutable $at): void { $this->exportedAt = $at; }
 }

@@ -9,6 +9,8 @@ use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Enum\Capability;
 use App\Entity\BillingRun;
+use App\Entity\AccountingExport;
+use App\Entity\AccountingExportSettings;
 use App\Entity\BankStatement;
 use App\Entity\BankTransaction;
 use App\Entity\DunningLevel;
@@ -36,6 +38,8 @@ final class CapabilityScopedCollectionExtension implements QueryCollectionExtens
         HourlyRate::class => Capability::HourlyRateManage,
         BillingRun::class => Capability::BillingRunExecute,
         Payment::class => Capability::PaymentManage,
+        AccountingExport::class => Capability::AccountingExport,
+        AccountingExportSettings::class => Capability::AccountingExport,
         BankStatement::class => Capability::PaymentManage,
         BankTransaction::class => Capability::PaymentManage,
         DunningLevel::class => Capability::PaymentManage,

@@ -139,6 +139,10 @@ final class PaymentRecorder
     /** @return int the number of documents whose allocation was released */
     public function delete(Payment $payment, User $by): int
     {
+        if ($payment->getExportedAt() !== null) {
+            // Its booking is at the tax consultant; deleting here would leave the ledgers apart.
+            throw new DocumentRuleException('This payment has been handed to accounting. Record a refund instead of deleting it.', conflict: true);
+        }
         return $this->em->wrapInTransaction(function () use ($payment, $by): int {
             $this->em->lock($payment, LockMode::PESSIMISTIC_WRITE);
             $docs = [];
