@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\OutboundMessageKind;
 use App\Entity\Enum\OutboundMessageStatus;
 use App\Entity\Trait\AuditableTrait;
@@ -62,7 +63,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'OutboundMessage',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'channel' => new QueryParameter(filter: new UuidExactFilter()),
+                'conversation' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'kind' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'sentAt']),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+                'sentAt' => new QueryParameter(filter: new DateFilter()),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
@@ -70,15 +82,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'channel' => 'exact',
-    'conversation' => 'exact',
-    'status' => 'exact',
-    'kind' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'sentAt'])]
-#[ApiFilter(DateFilter::class, properties: ['createdAt', 'sentAt'])]
 class OutboundMessage
 {
     use EntityIdTrait;

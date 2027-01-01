@@ -1,0 +1,14 @@
+# Accepted image-scan findings. Every entry needs a reason and an expiry
+# (exp:YYYY-MM-DD): after that date Trivy reports it again and it must be
+# re-checked, not just extended.
+
+# supercronic v0.2.52 (latest release, Dec 2026) is built with Go 1.27.4;
+# fixed in Go 1.27.5. Affected: net/http client, mime header parsing, IDNA.
+# supercronic only runs /etc/crontab — it serves no HTTP and makes no requests
+# (Prometheus listener is not enabled), so none of these paths is reachable.
+# Re-check when a supercronic release on Go >= 1.27.5 is out.
+CVE-2026-97044 exp:2027-03-01
+CVE-2026-97048 exp:2027-03-01
+CVE-2026-97049 exp:2027-03-01
+CVE-2026-97050 exp:2027-03-01
+CVE-2026-97053 exp:2027-03-01

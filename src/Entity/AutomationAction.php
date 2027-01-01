@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\AutomationActionType;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -43,15 +44,20 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'AutomationAction',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'automation' => new QueryParameter(filter: new UuidExactFilter()),
+                'type' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getAutomation().getWorkflow().getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getAutomation().getWorkflow().getWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getAutomation().getWorkflow().getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: ['automation' => 'exact', 'type' => 'exact'])]
-#[ApiFilter(OrderFilter::class, properties: ['position'])]
 class AutomationAction
 {
     use EntityIdTrait;

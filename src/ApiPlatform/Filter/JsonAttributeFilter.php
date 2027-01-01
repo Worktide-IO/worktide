@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace App\ApiPlatform\Filter;
 
-use ApiPlatform\Doctrine\Orm\Filter\AbstractFilter;
+use ApiPlatform\Doctrine\Orm\Filter\FilterInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
+use ApiPlatform\Metadata\BackwardCompatibleFilterDescriptionTrait;
+use ApiPlatform\Metadata\JsonSchemaFilterInterface;
+use ApiPlatform\Metadata\OpenApiParameterFilterInterface;
 use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Parameter;
+use ApiPlatform\OpenApi\Model\Parameter as OpenApiParameter;
+use ApiPlatform\State\ParameterNotFound;
 use Doctrine\ORM\QueryBuilder;
 
 /**
@@ -19,22 +25,22 @@ use Doctrine\ORM\QueryBuilder;
  *
  * Different keys AND together; multiple values for one key OR together. Backed
  * by the MySQL JSON_CONTAINS DQL function (see App\Doctrine\Dql\JsonContains).
+ *
+ * Declared as `'attr' => new QueryParameter(filter: new JsonAttributeFilter())`; the
+ * QueryParameter hands over the whole `attr[...]` map as its value.
  */
-final class JsonAttributeFilter extends AbstractFilter
+final class JsonAttributeFilter implements FilterInterface, JsonSchemaFilterInterface, OpenApiParameterFilterInterface
 {
+    use BackwardCompatibleFilterDescriptionTrait;
+
     /** JSON path key: letters/digits/space and a few separators, max 64. */
     private const string KEY_RE = '/^[\p{L}\p{N} _\-.]{1,64}$/u';
 
-    protected function filterProperty(
-        string $property,
-        mixed $value,
-        QueryBuilder $queryBuilder,
-        QueryNameGeneratorInterface $queryNameGenerator,
-        string $resourceClass,
-        ?Operation $operation = null,
-        array $context = [],
-    ): void {
-        if ($property !== 'attr' || !\is_array($value)) {
+    public function apply(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $resourceClass, ?Operation $operation = null, array $context = []): void
+    {
+        $parameter = $context['parameter'] ?? null;
+        $value = $parameter instanceof Parameter ? $parameter->getValue() : null;
+        if ($value instanceof ParameterNotFound || !\is_array($value)) {
             return;
         }
 
@@ -70,17 +76,31 @@ final class JsonAttributeFilter extends AbstractFilter
         }
     }
 
-    /** @return array<string, array<string, mixed>> */
-    public function getDescription(string $resourceClass): array
+    /**
+     * A key → value(s) map, so validation accepts `attr[Hersteller]=X` as well as
+     * `attr[Steuer][]=19%`.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSchema(Parameter $parameter): array
     {
         return [
-            'attr' => [
-                'property' => 'attributes',
-                'type' => 'string',
-                'required' => false,
-                'is_collection' => true,
-                'description' => 'Facet by an attributes-map key, e.g. attr[Hersteller]=INTEWA (repeat for OR).',
+            'type' => 'object',
+            'additionalProperties' => [
+                'oneOf' => [['type' => 'string'], ['type' => 'array', 'items' => ['type' => 'string']]],
             ],
         ];
+    }
+
+    public function getOpenApiParameters(Parameter $parameter): OpenApiParameter|array|null
+    {
+        return new OpenApiParameter(
+            name: $parameter->getKey(),
+            in: 'query',
+            description: 'Facet by an attributes-map key, e.g. attr[Hersteller]=INTEWA (repeat for OR).',
+            schema: $this->getSchema($parameter),
+            style: 'deepObject',
+            explode: true,
+        );
     }
 }

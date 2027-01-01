@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\LeadActivityChannel;
 use App\Entity\Enum\LeadActivityType;
 use App\Entity\Trait\EntityIdTrait;
@@ -31,14 +32,21 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'LeadActivity',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'lead' => new QueryParameter(filter: new UuidExactFilter()),
+                'type' => new QueryParameter(filter: new ExactFilter()),
+                'channel' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['occurredAt', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: ['workspace' => 'exact', 'lead' => 'exact', 'type' => 'exact', 'channel' => 'exact'])]
-#[ApiFilter(OrderFilter::class, properties: ['occurredAt', 'createdAt'])]
 class LeadActivity
 {
     use EntityIdTrait;

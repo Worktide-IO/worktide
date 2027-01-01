@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -14,6 +13,8 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\NewsletterIssueStatus;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\SoftDeletableTrait;
@@ -43,7 +44,16 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'NewsletterIssue',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'newsletter' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'sentAt', 'updatedAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(securityPostDenormalize: "is_granted('EDIT', object.getNewsletter().getWorkspace())"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -51,8 +61,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: ['workspace' => 'exact', 'newsletter' => 'exact', 'status' => 'exact', 'tags.id' => 'exact'])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'sentAt', 'updatedAt'])]
 class NewsletterIssue implements TaggableInterface
 {
     use EntityIdTrait;

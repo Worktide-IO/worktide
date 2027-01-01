@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Doctrine\Orm\Filter\RangeFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\ExternalReferenceTrait;
@@ -25,6 +26,8 @@ use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\TimeEntryRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 #[ORM\Entity(repositoryClass: TimeEntryRepository::class)]
 #[ORM\Table(name: 'time_entries')]
@@ -37,7 +40,27 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'TimeEntry',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'user' => new QueryParameter(filter: new UuidExactFilter()),
+                'project' => new QueryParameter(filter: new UuidExactFilter()),
+                'task' => new QueryParameter(filter: new UuidExactFilter()),
+                'typeOfWork' => new QueryParameter(filter: new UuidExactFilter()),
+                'note' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'isBillable' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isBilled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isLocked' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isExternal' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'startsAt' => new QueryParameter(filter: new DateFilter()),
+                'endsAt' => new QueryParameter(filter: new DateFilter()),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['task', 'endsAt']),
+                'durationMinutes' => new QueryParameter(filter: new RangeFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['startsAt', 'endsAt', 'durationMinutes', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         new Post(
             security: "is_granted('ROLE_USER')",
@@ -48,19 +71,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'user' => 'exact',
-    'project' => 'exact',
-    'task' => 'exact',
-    'typeOfWork' => 'exact',
-    'note' => 'partial',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isBillable', 'isBilled', 'isLocked', 'isExternal'])]
-#[ApiFilter(DateFilter::class, properties: ['startsAt', 'endsAt', 'createdAt'])]
-#[ApiFilter(ExistsFilter::class, properties: ['task', 'endsAt'])]
-#[ApiFilter(RangeFilter::class, properties: ['durationMinutes'])]
-#[ApiFilter(OrderFilter::class, properties: ['startsAt', 'endsAt', 'durationMinutes', 'createdAt'])]
 class TimeEntry
 {
     use EntityIdTrait;

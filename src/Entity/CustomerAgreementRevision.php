@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\AgreementStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -39,16 +40,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'CustomerAgreementRevision',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'agreement' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['versionNo', 'signedOn', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'agreement' => 'exact',
-    'status' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['versionNo', 'signedOn', 'createdAt'])]
 class CustomerAgreementRevision
 {
     use EntityIdTrait;
@@ -86,7 +89,7 @@ class CustomerAgreementRevision
 
     /** @var Collection<int, AgreementLineItem> */
     #[ORM\OneToMany(mappedBy: 'revision', targetEntity: AgreementLineItem::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $lineItems;
 
     public function __construct()

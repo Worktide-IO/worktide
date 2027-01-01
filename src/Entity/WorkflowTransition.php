@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\WorkspaceMemberRole;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -64,7 +64,14 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'WorkflowTransition',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'tracker' => new QueryParameter(filter: new UuidExactFilter()),
+                'fromStatus' => new QueryParameter(filter: new UuidExactFilter()),
+                'toStatus' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
@@ -72,12 +79,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'tracker' => 'exact',
-    'fromStatus' => 'exact',
-    'toStatus' => 'exact',
-])]
 class WorkflowTransition
 {
     use EntityIdTrait;

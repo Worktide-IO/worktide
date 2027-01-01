@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\BillingCycle;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -45,7 +46,15 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'ServiceVersion',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'service' => new QueryParameter(filter: new UuidExactFilter()),
+                'billingCycle' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['versionNo', 'effectiveFrom', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         // Creation goes through POST /v1/services/{id}/versions so current-version
         // bookkeeping stays consistent; label/changelog are editable here.
@@ -53,12 +62,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'service' => 'exact',
-    'billingCycle' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['versionNo', 'effectiveFrom', 'createdAt'])]
 class ServiceVersion
 {
     use EntityIdTrait;

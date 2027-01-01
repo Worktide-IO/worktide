@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\DiscoveredRecordState;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -44,17 +45,19 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'DiscoveredExternalRecord',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'channel' => new QueryParameter(filter: new UuidExactFilter()),
+                'state' => new QueryParameter(filter: new ExactFilter()),
+                'entityType' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'title']),
+            ],
+        ),
         new Get(security: "is_granted('ROLE_USER')"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'channel' => 'exact',
-    'state' => 'exact',
-    'entityType' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'title'])]
 class DiscoveredExternalRecord
 {
     use EntityIdTrait;
