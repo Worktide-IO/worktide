@@ -17,6 +17,7 @@ use App\Entity\User;
 use App\Entity\Workspace;
 use App\Entity\WorkspaceModule;
 use App\Erp\Sales\BusinessDocumentHasher;
+use App\Tests\Support\FakePdfRenderer;
 use App\Tests\Support\TenantFixtureTrait;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -173,7 +174,8 @@ final class SalesDocumentsTest extends WebTestCase
         $code->setRatePercent('16.00');
         $this->em->flush();
 
-        $this->action($ctx['admin'], $invoice, 'cancel');
+        // Someone other than the last editor cancels: the audit fields may still move.
+        $this->action($ctx['owner'], $invoice, 'cancel');
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
         $body = $this->jsonBody();
         self::assertSame('cancelled', $body['document']['status']);
@@ -250,6 +252,8 @@ final class SalesDocumentsTest extends WebTestCase
         self::assertSame(404, $this->responseStatus());
         $this->action($other['owner'], $doc, 'post');
         self::assertSame(404, $this->responseStatus());
+        $this->apiGet($doc . '/pdf', $this->jwt($other['owner']));
+        self::assertSame(404, $this->responseStatus());
 
         // Foreign references are refused.
         $this->createDocument($ctx['admin'], $ctx, 'quote', ['customer' => '/v1/customers/' . $other['customer']->getId()->toRfc4122()]);
@@ -281,6 +285,118 @@ final class SalesDocumentsTest extends WebTestCase
         $doc = $this->createDocument($a['admin'], $a, 'quote');
         $this->addLine($a['admin'], $doc, ['name' => 'X', 'unitPriceNet' => '1', 'taxCode' => $this->taxIri($b['ws'], 'DE-19')]);
         self::assertSame(422, $this->responseStatus(), 'tax code of B on a line of A');
+    }
+
+    public function testPostingArchivesThePdfAndServesItUnchanged(): void
+    {
+        $ctx = $this->seed();
+        $invoice = $this->createDocument($ctx['admin'], $ctx, 'invoice');
+        $this->addLine($ctx['admin'], $invoice, ['name' => 'Beratung', 'quantity' => '2', 'unitPriceNet' => '100', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->action($ctx['admin'], $invoice, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+
+        $doc = $this->reload($invoice);
+        self::assertNotNull($doc->getPdfPath(), 'archived at posting');
+        $checksum = $doc->getPdfChecksum();
+        $fake = self::getContainer()->get(FakePdfRenderer::class);
+        $calls = $fake->calls;
+
+        $this->apiGet($invoice . '/pdf', $this->jwt($ctx['member']));
+        self::assertSame(200, $this->responseStatus());
+        self::assertSame('application/pdf', $this->client->getResponse()->headers->get('Content-Type'));
+        self::assertStringContainsString($doc->getNumber() . '.pdf', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+        $first = $this->rawBody();
+        self::assertSame($checksum, hash('sha256', $first));
+        self::assertSame($calls, $fake->calls, 'served from the archive, not rendered again');
+
+        // The seller renames itself: the archived invoice stays as it was.
+        $profile = $this->em->getRepository(CompanyProfile::class)->findOneBy(['workspace' => $this->managed($ctx['ws'])]);
+        $profile->setLegalName('Umbenannt GmbH');
+        $this->em->flush();
+        $this->apiGet($invoice . '/pdf', $this->jwt($ctx['member']));
+        self::assertSame($first, $this->rawBody());
+        self::assertStringContainsString('Muster GmbH', $fake->lastHtml);
+
+        // A second archive is refused below the API.
+        $doc = $this->reload($invoice);
+        $doc->archivePdf('elsewhere.pdf', str_repeat('0', 64));
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\ConflictHttpException::class);
+        $this->em->flush();
+    }
+
+    public function testAlteredArchiveIsReportedNotServed(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->quoteWithLine($ctx);
+        $this->action($ctx['admin'], $doc, 'post');
+        $storage = self::getContainer()->get('file_storage.filesystem');
+        $storage->write($this->reload($doc)->getPdfPath(), "%PDF-1.7\nforged\n");
+
+        $this->apiGet($doc . '/pdf', $this->jwt($ctx['admin']));
+        self::assertSame(500, $this->responseStatus());
+        self::assertStringContainsString('verändert', $this->jsonBody()['detail']);
+    }
+
+    public function testDraftPreviewIsRenderedLiveAndNeverArchived(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->quoteWithLine($ctx);
+        // An English-speaking member downloads it: the document stays German.
+        $this->managed($ctx['member'])->setPreferredLanguage('en');
+        $this->em->flush();
+        $this->apiGet($doc . '/pdf', $this->jwt($ctx['member']));
+        self::assertSame(200, $this->responseStatus());
+        self::assertNull($this->reload($doc)->getPdfPath());
+        $html = self::getContainer()->get(FakePdfRenderer::class)->lastHtml;
+        self::assertStringContainsString('class="watermark">Entwurf', $html);
+        self::assertStringContainsString('119,00', $html, 'gross formatted in German');
+        self::assertStringContainsString('Steuernummer 007/123/45678', (string) self::getContainer()->get(FakePdfRenderer::class)->lastFooter, 'seller details in the footer on every page');
+        self::assertStringContainsString('Entwurf-quote.pdf', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+    }
+
+    public function testPdfPrintsTheMandatoryTaxNotes(): void
+    {
+        $ctx = $this->seed();
+        $at = $this->customer($ctx['ws'], 'Wien GmbH', 'AT', 'ATU13585627');
+        $doc = $this->createDocument($ctx['admin'], $ctx, 'invoice', ['customer' => '/v1/customers/' . $at->getId()->toRfc4122()]);
+        $this->addLine($ctx['admin'], $doc, ['name' => 'Tonne', 'unitPriceNet' => '50', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-IGL')]);
+        $pdf = self::getContainer()->get(\App\Erp\Sales\BusinessDocumentPdf::class);
+        $html = $pdf->html($this->reload($doc));
+        self::assertStringContainsString('Steuerfreie innergemeinschaftliche Lieferung.', $html);
+        self::assertStringContainsString('ATU13585627', $html, 'the customer\'s VAT id is required next to the exemption');
+        self::assertStringContainsString('ÖSTERREICH', $html, 'country line for a foreign address');
+
+        $delivery = $this->createDocument($ctx['admin'], $ctx, 'delivery_note');
+        $this->addLine($ctx['admin'], $delivery, ['name' => 'Tonne', 'unitPriceNet' => '50', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $html = $pdf->html($this->reload($delivery));
+        self::assertStringNotContainsString('50,00', $html, 'a delivery note shows no prices');
+        self::assertStringNotContainsString('DEUTSCHLAND', $html, 'no country line at home');
+    }
+
+    public function testPostingSucceedsWhileThePdfServiceIsDown(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->quoteWithLine($ctx);
+        $fake = self::getContainer()->get(FakePdfRenderer::class);
+        $fake->unavailable = true;
+        $this->action($ctx['admin'], $doc, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        self::assertNull($this->reload($doc)->getPdfPath());
+
+        $this->apiGet($doc . '/pdf', $this->jwt($ctx['admin']));
+        self::assertSame(503, $this->responseStatus());
+
+        // Renamed in between: the late archive still prints the seller as posted.
+        $profile = $this->em->getRepository(CompanyProfile::class)->findOneBy(['workspace' => $this->managed($ctx['ws'])]);
+        $profile->setLegalName('Umbenannt GmbH');
+        $this->em->flush();
+
+        $fake->unavailable = false;
+        $this->apiGet($doc . '/pdf', $this->jwt($ctx['member']));
+        self::assertSame(200, $this->responseStatus(), 'a member\'s first download archives it');
+        self::assertNotNull($this->reload($doc)->getPdfPath());
+        self::assertStringContainsString('Muster GmbH', $fake->lastHtml);
+        self::assertStringNotContainsString('Umbenannt', $fake->lastHtml);
     }
 
     // --- helpers ------------------------------------------------------------------

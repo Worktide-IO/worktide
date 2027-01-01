@@ -47,19 +47,11 @@ final class BusinessDocumentPoster
             }
 
             $number = $this->numbers->allocate($document->getWorkspace(), $document->getType(), $document->getDocumentDate());
-            $customer = $document->getCustomer();
             $document->markPosted(
                 $number,
                 $seller->snapshot(),
-                [
-                    'name' => $customer->getLegalName() ?? $customer->getName(),
-                    'customerNumber' => $customer->getCustomerNumber(),
-                    'vatId' => $customer->getVatId(),
-                    'taxNumber' => $customer->getTaxNumber(),
-                    'isCompany' => $customer->isCompany(),
-                    'email' => $customer->getInvoiceEmail() ?? $customer->getEmail(),
-                ],
-                $this->paymentTermText($document),
+                BusinessDocumentSnapshots::customer($document),
+                BusinessDocumentSnapshots::paymentTermText($document),
                 $by,
                 new \DateTimeImmutable(),
             );
@@ -94,13 +86,4 @@ final class BusinessDocumentPoster
         }
     }
 
-    private function paymentTermText(BusinessDocument $document): ?string
-    {
-        $term = $document->getPaymentTerm();
-        if ($term === null || !\in_array($document->getType(), [BusinessDocumentType::Invoice, BusinessDocumentType::Order, BusinessDocumentType::Quote], true)) {
-            return null;
-        }
-
-        return $term->getPrintText() ?? $term->getName();
-    }
 }

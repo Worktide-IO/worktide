@@ -11,7 +11,10 @@ use App\Entity\Enum\Capability;
 use App\Entity\TaxCode;
 use App\Entity\User;
 use App\Erp\Sales\BusinessDocumentCanceller;
+use App\Erp\Pdf\PdfUnavailableException;
+use App\Erp\Sales\ArchivedPdfTamperedException;
 use App\Erp\Sales\BusinessDocumentConverter;
+use App\Erp\Sales\BusinessDocumentPdf;
 use App\Erp\Sales\BusinessDocumentPoster;
 use App\Erp\Sales\DocumentRuleException;
 use App\Erp\Sales\TaxDeterminer;
@@ -20,6 +23,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
@@ -33,6 +38,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *   POST /v1/business_documents/{id}/convert   {"type": "invoice"} → new draft   sales_document.create
  *   POST /v1/business_documents/{id}/cancel    posted → cancelled (+ storno)     sales_document.cancel
  *   GET  /v1/business_documents/{id}/tax_suggestions   treatment + fitting codes
+ *   GET  /v1/business_documents/{id}/pdf       archived PDF (posted) or preview (draft)
  *
  * A document the caller cannot see, or one in a workspace without the sales
  * module, is 404. Rule violations answer 422 (missing input) or 409 (wrong
@@ -50,6 +56,7 @@ final class BusinessDocumentActionsController
         private readonly BusinessDocumentCanceller $canceller,
         private readonly TaxDeterminer $taxes,
         private readonly TranslatorInterface $translator,
+        private readonly BusinessDocumentPdf $pdf,
     ) {}
 
     #[Route(path: '/v1/business_documents/{id}/post', name: 'api_business_document_post', requirements: ['id' => self::REQ], methods: ['POST'])]
@@ -59,6 +66,7 @@ final class BusinessDocumentActionsController
 
         return $this->run(function () use ($document): JsonResponse {
             $this->poster->post($document, $this->user());
+            $this->pdf->archiveQuietly($document);
 
             return new JsonResponse($this->summary($document));
         });
@@ -84,6 +92,9 @@ final class BusinessDocumentActionsController
 
         return $this->run(function () use ($document): JsonResponse {
             $storno = $this->canceller->cancel($document, $this->user());
+            if ($storno !== null) {
+                $this->pdf->archiveQuietly($storno);
+            }
 
             return new JsonResponse([
                 'document' => $this->summary($document),
@@ -105,6 +116,31 @@ final class BusinessDocumentActionsController
             'treatment' => $this->taxes->treatment($seller, $document)->value,
             'taxCodes' => array_map(static fn (TaxCode $c) => '/v1/tax_codes/' . $c->getId()->toRfc4122(), $this->taxes->suggestions($seller, $document)),
             'convertInto' => array_map(static fn (BusinessDocumentType $t) => $t->value, BusinessDocumentConverter::targetsOf($document->getType())),
+        ]);
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/pdf', name: 'api_business_document_pdf', requirements: ['id' => self::REQ], methods: ['GET'])]
+    public function pdf(string $id, Request $request): Response
+    {
+        $document = $this->document($id, null);
+        try {
+            $bytes = $this->pdf->pdf($document);
+        } catch (PdfUnavailableException) {
+            return $this->problem(503, 'PDFs cannot be created right now. Try again later or ask an administrator to check the PDF service.');
+        } catch (ArchivedPdfTamperedException) {
+            return $this->problem(500, 'The archived PDF of this document was altered. Ask an administrator to restore it from a backup.');
+        }
+        $name = ($document->getNumber() ?? 'Entwurf-' . $document->getType()->value) . '.pdf';
+
+        return new Response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => (new ResponseHeaderBag())->makeDisposition(
+                $request->query->getBoolean('download') ? ResponseHeaderBag::DISPOSITION_ATTACHMENT : ResponseHeaderBag::DISPOSITION_INLINE,
+                $name,
+                preg_replace('/[^A-Za-z0-9._-]/', '_', $name),
+            ),
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

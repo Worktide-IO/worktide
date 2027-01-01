@@ -1,0 +1,66 @@
+# Texts printed on sales document PDFs (templates/erp/business_document.html.twig).
+draft: Draft
+phone: Phone
+vat_id: VAT ID
+tax_number: Tax number
+managing_directors: Managing directors
+date: Date
+service_date: Service date
+customer_number: Customer number
+customer_vat_id: Your VAT ID
+customer_reference: Your reference
+due_date: Due on
+discount: 'less %rate% % discount'
+corrects: 'Refers to %type% %number% of %date%.'
+net_total: Net total
+gross_total: Total
+'on': 'on'
+type:
+  quote: Quote
+  order: Order confirmation
+  delivery_note: Delivery note
+  invoice: Invoice
+  credit_note: Credit note
+  cancellation: Cancellation invoice
+number:
+  quote: Quote number
+  order: Order number
+  delivery_note: Delivery note number
+  invoice: Invoice number
+  credit_note: Credit note number
+  cancellation: Cancellation number
+col:
+  pos: Pos.
+  description: Description
+  quantity: Qty
+  unit: Unit
+  unit_price: Unit price
+  tax_rate: VAT
+  total: Total
+category:
+  standard: 'VAT %rate% %'
+  reduced: 'VAT %rate% %'
+  special: 'VAT %rate% %'
+  zero: 'VAT 0 %'
+  exempt: exempt
+  reverse_charge: Reverse charge
+  intra_community: intra-Community supply
+  export: export
+note:
+  small_business_de: No VAT charged under § 19 UStG (small business).
+  small_business_at: VAT exempt – small business under § 6 (1) 27 UStG.
+  small_business: No VAT, not registered for VAT.
+  reverse_charge: Reverse charge — VAT payable by the recipient.
+  intra_community: Exempt intra-Community supply.
+  export: Exempt export supply.
+unit:
+  C62: pcs
+  HUR: h
+  DAY: day(s)
+  KGM: kg
+  MTR: m
+  LTR: l
+  MTK: m²
+  SET: set
+  PA: pack
+page: Page

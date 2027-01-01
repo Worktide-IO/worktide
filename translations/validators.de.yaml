@@ -85,3 +85,5 @@
 "Cancel the documents created from it first.": "Storniere zuerst die daraus erstellten Belege."
 "Choose the type of the new document.": "Wähle die Belegart des neuen Belegs."
 "You are not allowed to do this with documents.": "Dafür fehlt dir die Berechtigung für Belege."
+"PDFs cannot be created right now. Try again later or ask an administrator to check the PDF service.": "PDFs lassen sich gerade nicht erstellen. Versuch es später noch einmal oder bitte einen Admin, den PDF-Dienst zu prüfen."
+"The archived PDF of this document was altered. Ask an administrator to restore it from a backup.": "Das archivierte PDF dieses Belegs wurde verändert. Bitte einen Admin, es aus einer Sicherung wiederherzustellen."

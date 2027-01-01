@@ -1,0 +1,66 @@
+# Texts printed on sales document PDFs (templates/erp/business_document.html.twig).
+draft: Entwurf
+phone: Tel.
+vat_id: USt-IdNr.
+tax_number: Steuernummer
+managing_directors: Geschäftsführung
+date: Datum
+service_date: Leistungsdatum
+customer_number: Kundennummer
+customer_vat_id: Ihre USt-IdNr.
+customer_reference: Ihr Zeichen
+due_date: Fällig am
+discount: 'abzüglich %rate% % Rabatt'
+corrects: 'Bezieht sich auf %type% %number% vom %date%.'
+net_total: Summe netto
+gross_total: Gesamtbetrag
+'on': auf
+type:
+  quote: Angebot
+  order: Auftragsbestätigung
+  delivery_note: Lieferschein
+  invoice: Rechnung
+  credit_note: Gutschrift
+  cancellation: Stornorechnung
+number:
+  quote: Angebotsnummer
+  order: Auftragsnummer
+  delivery_note: Lieferscheinnummer
+  invoice: Rechnungsnummer
+  credit_note: Gutschriftsnummer
+  cancellation: Stornonummer
+col:
+  pos: Pos.
+  description: Bezeichnung
+  quantity: Menge
+  unit: Einheit
+  unit_price: Einzelpreis
+  tax_rate: USt.
+  total: Gesamt
+category:
+  standard: 'USt. %rate% %'
+  reduced: 'USt. %rate% %'
+  special: 'USt. %rate% %'
+  zero: 'USt. 0 %'
+  exempt: steuerfrei
+  reverse_charge: Reverse Charge
+  intra_community: innergemeinschaftliche Lieferung
+  export: Ausfuhrlieferung
+note:
+  small_business_de: Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
+  small_business_at: Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.
+  small_business: Keine Mehrwertsteuer, da nicht mehrwertsteuerpflichtig.
+  reverse_charge: Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).
+  intra_community: Steuerfreie innergemeinschaftliche Lieferung.
+  export: Steuerfreie Ausfuhrlieferung.
+unit:
+  C62: Stk.
+  HUR: Std.
+  DAY: Tag(e)
+  KGM: kg
+  MTR: m
+  LTR: l
+  MTK: m²
+  SET: Satz
+  PA: Pck.
+page: Seite

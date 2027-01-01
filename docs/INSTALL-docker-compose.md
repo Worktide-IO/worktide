@@ -301,6 +301,17 @@ statt `ports`.
 - **Worker skalieren:** `docker compose -f compose.selfhosted.yaml up -d --scale worker=3`.
 - **Meilisearch** (optional): eigenen Service ergänzen und `SEARCH_PROVIDER=meili` +
   `MEILISEARCH_DSN`/`MEILISEARCH_API_KEY` setzen.
+- **Beleg-PDFs** (Modul Verkauf): einen Gotenberg-Service ergänzen und `GOTENBERG_URL` setzen.
+  Gotenberg braucht keinen öffentlichen Port und kein Internet; so gestartet lädt Chromium
+  keine URLs nach:
+  ```yaml
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    command: [gotenberg, --chromium-disable-javascript=true, --chromium-allow-list=^file:///tmp/.*, --api-timeout=60s]
+    restart: unless-stopped
+  ```
+  `GOTENBERG_URL=http://gotenberg:3000`. Ohne Gotenberg funktioniert alles außer dem PDF; gebuchte
+  Belege werden beim ersten Abruf nach der Einrichtung archiviert.
 
 ---
 

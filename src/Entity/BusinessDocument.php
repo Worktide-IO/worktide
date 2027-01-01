@@ -233,6 +233,20 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?string $contentHash = null;
 
+    /**
+     * The archived PDF of a posted document: written once, on first render
+     * after posting, and served unchanged from then on (GoBD). Storage path
+     * inside the file storage; not exposed.
+     */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[ApiProperty(readable: false, writable: false)]
+    private ?string $pdfPath = null;
+
+    /** SHA-256 of the archived PDF bytes. */
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?string $pdfChecksum = null;
+
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $cancelledAt = null;
@@ -364,6 +378,8 @@ class BusinessDocument
     public function getPostedBy(): ?User { return $this->postedBy; }
     public function getContentHash(): ?string { return $this->contentHash; }
     public function getCancelledAt(): ?\DateTimeImmutable { return $this->cancelledAt; }
+    public function getPdfPath(): ?string { return $this->pdfPath; }
+    public function getPdfChecksum(): ?string { return $this->pdfChecksum; }
     /** @return Collection<int, BusinessDocumentLine> */
     public function getLines(): Collection { return $this->lines; }
 
@@ -410,5 +426,12 @@ class BusinessDocument
     {
         $this->status = BusinessDocumentStatus::Cancelled;
         $this->cancelledAt = $at;
+    }
+
+    /** @internal BusinessDocumentPdf — once; PostedBusinessDocumentGuard refuses a second archive */
+    public function archivePdf(string $path, string $checksum): void
+    {
+        $this->pdfPath = $path;
+        $this->pdfChecksum = $checksum;
     }
 }

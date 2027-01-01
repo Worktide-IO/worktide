@@ -1,0 +1,40 @@
+{#
+  Footer page of a sales document: Gotenberg draws it into the 30 mm bottom
+  margin of every page. Chromium renders it separately from the document,
+  so it carries its own styles, and font sizes must be explicit. The
+  pageNumber/totalPages spans are filled in by Chromium.
+#}
+{% trans_default_domain 'documents' %}
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; }
+  body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 7pt; color: #555; -webkit-print-color-adjust: exact; }
+  /* Chromium puts the footer into a flex container: without one block around
+     everything, the children sit side by side and shrink. Inside it, mm are page mm. */
+  .footer { width: 100%; }
+  .wrap { width: 165mm; margin: 0 0 0 25mm; border-top: 0.3pt solid #999; padding-top: 3mm; display: flex; justify-content: space-between; gap: 5mm; }
+  .wrap div { flex: 0 1 auto; line-height: 1.35; white-space: nowrap; overflow: hidden; }
+  .page { width: 165mm; margin: 2mm 0 0 25mm; text-align: right; }
+</style>
+</head>
+<body>
+<div class="footer">
+  {% set columns = [
+    [seller.legalName|default(null), (seller.addressLine1|default('')) ~ (seller.addressLine2|default(null) ? ', ' ~ seller.addressLine2 : ''), (seller.zip|default('') ~ ' ' ~ seller.city|default(''))|trim],
+    [seller.phone|default(null) ? 'phone'|trans ~ ' ' ~ seller.phone : null, seller.email|default(null), seller.website|default(null)],
+    [seller.iban|default(null) ? 'IBAN ' ~ seller.iban : null, seller.bic|default(null) ? 'BIC ' ~ seller.bic : null, seller.bankName|default(null)],
+    [seller.vatId|default(null) ? 'vat_id'|trans ~ ' ' ~ seller.vatId : null, seller.taxNumber|default(null) ? 'tax_number'|trans ~ ' ' ~ seller.taxNumber : null, seller.registerEntry|default(null), seller.managingDirectors|default(null) ? 'managing_directors'|trans ~ ': ' ~ seller.managingDirectors : null],
+  ] %}
+  <div class="wrap">
+    {% for col in columns %}
+      {% set lines = col|filter(l => l is not empty) %}
+      {% if lines is not empty %}<div>{% for l in lines %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="page">{{ 'page'|trans }} <span class="pageNumber"></span> / <span class="totalPages"></span></div>
+</div>
+</body>
+</html>

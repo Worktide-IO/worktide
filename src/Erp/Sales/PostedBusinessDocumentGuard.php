@@ -32,7 +32,10 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final class PostedBusinessDocumentGuard
 {
     /** Fields a posted document may still change (cancelling, bookkeeping columns). */
-    private const array MUTABLE_AFTER_POSTING = ['status', 'cancelledAt', 'updatedAt', 'updatedBy'];
+    private const array MUTABLE_AFTER_POSTING = ['status', 'cancelledAt', 'updatedAt', 'updatedByUser'];
+
+    /** Set once after posting (the archived PDF), never replaced. */
+    private const array WRITE_ONCE_AFTER_POSTING = ['pdfPath', 'pdfChecksum'];
 
     public function preUpdate(PreUpdateEventArgs $args): void
     {
@@ -42,7 +45,12 @@ final class PostedBusinessDocumentGuard
             if ($before === BusinessDocumentStatus::Draft) {
                 return;
             }
-            $illegal = array_diff(array_keys($args->getEntityChangeSet()), self::MUTABLE_AFTER_POSTING);
+            $illegal = array_diff(array_keys($args->getEntityChangeSet()), self::MUTABLE_AFTER_POSTING, self::WRITE_ONCE_AFTER_POSTING);
+            foreach (self::WRITE_ONCE_AFTER_POSTING as $field) {
+                if ($args->hasChangedField($field) && $args->getOldValue($field) !== null) {
+                    $illegal[] = $field;
+                }
+            }
             if ($illegal !== []) {
                 throw new ConflictHttpException(sprintf('Document %s is posted and cannot be changed (%s). Cancel it instead.', $entity->getNumber(), implode(', ', $illegal)));
             }
