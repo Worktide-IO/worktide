@@ -476,6 +476,62 @@ final class SalesDocumentsTest extends WebTestCase
         self::assertSame(0, self::getContainer()->get(FakePdfRenderer::class)->calls, 'no PDF rendered for a refused send');
     }
 
+    public function testInvoiceCarriesATransferQrCodeUnlessPaidInAdvance(): void
+    {
+        $ctx = $this->seed();
+        $fake = self::getContainer()->get(FakePdfRenderer::class);
+
+        $open = $this->convert($ctx['admin'], $this->postedQuote($ctx), 'invoice');
+        $this->action($ctx['admin'], $open, 'post');
+        $this->apiGet($open . '/pdf', $this->jwt($ctx['admin']));
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        self::assertStringContainsString('<svg', $fake->lastHtml);
+        self::assertStringContainsString('DE89 3704 0044 0532 0130 00', $fake->lastHtml);
+        self::assertStringContainsString('Fällig am', $fake->lastHtml);
+
+        // Quote: no QR code even with a company IBAN.
+        $this->apiGet($this->quoteWithLine($ctx) . '/pdf', $this->jwt($ctx['admin']));
+        self::assertStringNotContainsString('<svg', $fake->lastHtml);
+
+        $paid = $this->convert($ctx['admin'], $this->postedQuote($ctx), 'invoice');
+        $this->apiPatch($paid, $this->jwt($ctx['admin']), ['prepaidAt' => (new \DateTimeImmutable('yesterday'))->format('Y-m-d'), 'prepaidVia' => 'PayPal']);
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        $this->action($ctx['admin'], $paid, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        $this->apiGet($paid . '/pdf', $this->jwt($ctx['admin']));
+        self::assertStringNotContainsString('<svg', $fake->lastHtml, 'no transfer code for a paid invoice');
+        self::assertStringContainsString('per PayPal. Bitte nicht erneut überweisen.', $fake->lastHtml);
+        self::assertStringNotContainsString('Fällig am', $fake->lastHtml);
+        self::assertStringNotContainsString('14 Tage netto', $fake->lastHtml, 'no payment term next to "already paid"');
+        $hasher = self::getContainer()->get(BusinessDocumentHasher::class);
+        $entity = $this->reload($paid);
+        self::assertSame($hasher->hash($entity), $entity->getContentHash());
+        $entity->setPrepaidVia('bar');
+        self::assertNotSame($hasher->hash($entity), $entity->getContentHash(), 'advance payment is part of the posted content');
+        $this->em->clear();
+
+        $this->apiPatch($paid, $this->jwt($ctx['admin']), ['prepaidVia' => 'bar']);
+        self::assertSame(409, $this->responseStatus(), 'frozen after posting');
+    }
+
+    public function testAdvancePaymentRules(): void
+    {
+        $ctx = $this->seed();
+        $cases = [
+            ['quote', ['prepaidAt' => '2026-12-01'], 'Nur Rechnungen'],
+            ['invoice', ['prepaidAt' => (new \DateTimeImmutable('+3 days'))->format('Y-m-d')], 'nicht nach dem Belegdatum'],
+            ['invoice', ['prepaidVia' => 'PayPal'], 'Datum der Vorauszahlung'],
+        ];
+        foreach ($cases as [$type, $fields, $message]) {
+            $doc = $type === 'quote' ? $this->quoteWithLine($ctx) : $this->convert($ctx['admin'], $this->postedQuote($ctx), 'invoice');
+            $this->apiPatch($doc, $this->jwt($ctx['admin']), $fields);
+            self::assertSame(200, $this->responseStatus(), $this->rawBody());
+            $this->action($ctx['admin'], $doc, 'post');
+            self::assertSame(422, $this->responseStatus(), json_encode($fields));
+            self::assertStringContainsString($message, $this->rawBody());
+        }
+    }
+
     // --- helpers ------------------------------------------------------------------
 
     /** @return array{ws: Workspace, owner: User, admin: User, member: User, customer: Customer} */

@@ -59,6 +59,10 @@ final class BusinessDocumentHasher
             'gross' => $document->getGrossMinor(),
             'breakdown' => $document->getTaxBreakdown(),
         ];
+        // Only when set, so documents posted before these fields existed keep their hash.
+        if ($document->getPrepaidAt() !== null) {
+            $content['prepaid'] = ['at' => $document->getPrepaidAt()->format('Y-m-d'), 'via' => $document->getPrepaidVia()];
+        }
 
         return hash('sha256', json_encode(self::canonical($content), \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR));
     }

@@ -43,6 +43,13 @@
   table.totals td { padding: 1mm; }
   table.totals tr.gross td { font-weight: bold; border-top: 0.6pt solid #333; font-size: 10.5pt; }
   .notes { margin-top: 5mm; font-size: 8.5pt; }
+  .pay { margin-top: 6mm; display: flex; gap: 5mm; align-items: flex-start; page-break-inside: avoid; font-size: 8.5pt; }
+  .pay .qr { width: 28mm; height: 28mm; flex: none; }
+  .pay .qr svg { width: 100%; height: 100%; display: block; }
+  .pay table td { padding: 0.3mm 3mm 0.3mm 0; vertical-align: top; }
+  .pay table td:first-child { color: #555; }
+  .pay-title { font-weight: bold; margin-bottom: 1mm; }
+  .prepaid { margin-top: 6mm; padding: 2.5mm 3mm; border: 0.3mm solid #1a7f37; color: #1a5f2b; font-weight: bold; page-break-inside: avoid; }
   .notes p { margin: 1mm 0; }
   .watermark { position: fixed; top: 110mm; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: bold; color: rgba(200, 0, 0, 0.12); transform: rotate(-30deg); pointer-events: none; }
 </style>
@@ -67,7 +74,7 @@
         {% if customer.customerNumber|default(null) %}<tr><td>{{ 'customer_number'|trans }}</td><td>{{ customer.customerNumber }}</td></tr>{% endif %}
         {% if customer.vatId|default(null) %}<tr><td>{{ 'customer_vat_id'|trans }}</td><td>{{ customer.vatId }}</td></tr>{% endif %}
         {% if doc.customerReference %}<tr><td>{{ 'customer_reference'|trans }}</td><td>{{ doc.customerReference }}</td></tr>{% endif %}
-        {% if doc.dueDate and type in ['invoice', 'credit_note'] %}<tr><td>{{ 'due_date'|trans }}</td><td>{{ doc.dueDate|date('d.m.Y') }}</td></tr>{% endif %}
+        {% if doc.dueDate and type in ['invoice', 'credit_note'] and not doc.prepaidAt %}<tr><td>{{ 'due_date'|trans }}</td><td>{{ doc.dueDate|date('d.m.Y') }}</td></tr>{% endif %}
       </table>
     </div>
   </div>
@@ -124,6 +131,24 @@
       {% endfor %}
       <tr class="gross"><td>{{ 'gross_total'|trans }}</td><td class="num">{{ gross }}</td></tr>
     </table>
+  {% endif %}
+
+  {% if payment and payment.prepaidAt is defined %}
+    <div class="prepaid">{{ (payment.prepaidVia ? 'pay.prepaid_via' : 'pay.prepaid')|trans({'%date%': payment.prepaidAt, '%via%': payment.prepaidVia}) }}</div>
+  {% elseif payment %}
+    <div class="pay">
+      <div class="qr">{{ payment.qr|raw }}</div>
+      <div>
+        <div class="pay-title">{{ 'pay.title'|trans }}</div>
+        <table>
+          <tr><td>{{ 'pay.recipient'|trans }}</td><td>{{ payment.name }}</td></tr>
+          <tr><td>IBAN</td><td>{{ payment.iban }}</td></tr>
+          {% if payment.bic %}<tr><td>BIC</td><td>{{ payment.bic }}</td></tr>{% endif %}
+          <tr><td>{{ 'pay.amount'|trans }}</td><td>{{ gross }}</td></tr>
+          <tr><td>{{ 'pay.reference'|trans }}</td><td>{{ payment.reference }}</td></tr>
+        </table>
+      </div>
+    </div>
   {% endif %}
 
   <div class="notes">

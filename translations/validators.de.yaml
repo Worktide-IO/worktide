@@ -92,3 +92,6 @@
 'Send to at most {{ max }} recipients.': 'Sende an höchstens {{ max }} Empfänger.'
 '"{{ address }}" is not a valid e-mail address.': '„{{ address }}“ ist keine gültige E-Mail-Adresse.'
 'Subject (up to 250 characters) and text are required.': 'Betreff (bis 250 Zeichen) und Text sind Pflicht.'
+"Only invoices can be marked as paid in advance.": "Nur Rechnungen können als vorab bezahlt markiert werden."
+"\"Paid in advance\" must be on or before the document date.": "„Vorab bezahlt am“ darf nicht nach dem Belegdatum liegen."
+"Enter the date of the advance payment.": "Gib das Datum der Vorauszahlung an."

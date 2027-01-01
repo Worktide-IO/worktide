@@ -79,6 +79,16 @@ final class BusinessDocumentPoster
                 ]);
             }
         }
+        if ($document->getPrepaidAt() !== null) {
+            if ($document->getType() !== BusinessDocumentType::Invoice) {
+                throw new DocumentRuleException('Only invoices can be marked as paid in advance.');
+            }
+            if ($document->getPrepaidAt() > $document->getDocumentDate()) {
+                throw new DocumentRuleException('"Paid in advance" must be on or before the document date.');
+            }
+        } elseif ($document->getPrepaidVia() !== null) {
+            throw new DocumentRuleException('Enter the date of the advance payment.');
+        }
         $address = $document->getBillingAddress() ?? [];
         if (\in_array($document->getType(), [BusinessDocumentType::Invoice, BusinessDocumentType::CreditNote, BusinessDocumentType::Cancellation], true)
             && (($address['addressLine1'] ?? null) === null || ($address['zip'] ?? null) === null || ($address['city'] ?? null) === null || ($address['country'] ?? null) === null)) {

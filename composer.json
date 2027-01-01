@@ -12,6 +12,7 @@
         "anthropic-ai/sdk": "^0.31.0",
         "api-platform/doctrine-orm": "^4.4.13",
         "api-platform/symfony": "^4.4.13",
+        "bacon/bacon-qr-code": "^3.0",
         "brick/money": "^0.15.2",
         "doctrine/doctrine-bundle": "^3.4.2",
         "doctrine/doctrine-migrations-bundle": "^4.0.1",

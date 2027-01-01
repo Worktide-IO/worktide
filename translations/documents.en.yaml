@@ -70,3 +70,10 @@ mail:
   body: 'please find attached our %type% %number% for %amount%.'
   body_due: 'please find attached our %type% %number% for %amount%, due by %due%.'
   closing: "If you have any questions, simply reply to this e-mail.\n\nKind regards\n%sender%\n%company%"
+pay:
+  title: 'Pay with your banking app: scan the QR code'
+  recipient: Recipient
+  amount: Amount
+  reference: Reference
+  prepaid: 'Already paid on %date%. Please do not transfer again.'
+  prepaid_via: 'Already paid on %date% via %via%. Please do not transfer again.'

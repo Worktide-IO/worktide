@@ -70,3 +70,10 @@ mail:
   body: 'im Anhang erhalten Sie unsere %type% %number% über %amount%.'
   body_due: 'im Anhang erhalten Sie unsere %type% %number% über %amount%, zahlbar bis %due%.'
   closing: "Bei Fragen antworten Sie einfach auf diese E-Mail.\n\nViele Grüße\n%sender%\n%company%"
+pay:
+  title: 'Bequem bezahlen: QR-Code mit der Banking-App scannen'
+  recipient: Empfänger
+  amount: Betrag
+  reference: Verwendungszweck
+  prepaid: 'Bereits bezahlt am %date%. Bitte nicht erneut überweisen.'
+  prepaid_via: 'Bereits bezahlt am %date% per %via%. Bitte nicht erneut überweisen.'

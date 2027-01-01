@@ -135,6 +135,19 @@ class BusinessDocument
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $dueDate = null;
 
+    /**
+     * Invoices paid before they were issued (shop order, cash, PayPal …): the
+     * PDF then says so instead of printing a transfer QR code. Part of the
+     * posted content.
+     */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $prepaidAt = null;
+
+    /** How it was paid in advance, printed next to the date ("PayPal", "bar"). */
+    #[ORM\Column(type: 'string', length: 60, nullable: true)]
+    #[Assert\Length(max: 60)]
+    private ?string $prepaidVia = null;
+
     /** Left empty on create: BusinessDocumentDefaults takes the customer's or the company's currency. */
     #[ORM\Column(type: 'string', length: 3)]
     #[Assert\Currency]
@@ -339,6 +352,10 @@ class BusinessDocument
     public function getServiceDate(): ?\DateTimeImmutable { return $this->serviceDate; }
     public function setServiceDate(?\DateTimeImmutable $d): self { $this->serviceDate = $d; return $this; }
     public function getDueDate(): ?\DateTimeImmutable { return $this->dueDate; }
+    public function getPrepaidAt(): ?\DateTimeImmutable { return $this->prepaidAt; }
+    public function setPrepaidAt(?\DateTimeImmutable $d): self { $this->prepaidAt = $d; return $this; }
+    public function getPrepaidVia(): ?string { return $this->prepaidVia; }
+    public function setPrepaidVia(?string $v): self { $v = $v === null ? null : trim($v); $this->prepaidVia = $v === '' ? null : $v; return $this; }
     public function setDueDate(?\DateTimeImmutable $d): self { $this->dueDate = $d; return $this; }
     public function getCurrency(): string { return $this->currency ?? 'EUR'; }
     public function hasCurrency(): bool { return $this->currency !== null; }

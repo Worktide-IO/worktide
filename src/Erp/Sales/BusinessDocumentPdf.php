@@ -9,6 +9,7 @@ use App\Entity\BusinessDocumentLine;
 use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\Enum\TaxCategory;
+use App\Erp\Pdf\EpcQrCode;
 use App\Erp\Pdf\PdfRenderer;
 use App\Erp\Pdf\PdfUnavailableException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -150,13 +151,48 @@ final class BusinessDocumentPdf
                 'tax' => $fmt((int) $b['taxMinor']),
             ], $document->getTaxBreakdown()),
             'notes' => self::taxNotes($categories, (bool) ($seller['isSmallBusiness'] ?? false), $seller['country'] ?? null),
-            'paymentTermText' => $draft ? BusinessDocumentSnapshots::paymentTermText($document) : $document->getPaymentTermText(),
+            // Paid in advance: "payable within 14 days" would contradict the note.
+            'paymentTermText' => $document->getPrepaidAt() !== null ? null : ($draft ? BusinessDocumentSnapshots::paymentTermText($document) : $document->getPaymentTermText()),
+            'payment' => self::payment($document, $seller),
             'corrects' => $document->getCorrects(),
         ];
 
         return [
             $this->twig->render('erp/business_document.html.twig', $context),
             $this->twig->render('erp/business_document_footer.html.twig', $context),
+        ];
+    }
+
+    /**
+     * Invoices only: either the advance-payment note, or a transfer QR code
+     * (EPC/GiroCode — EUR only; CHF would need the Swiss QR-bill) with the
+     * bank details spelled out next to it.
+     *
+     * @param array<string, mixed> $seller
+     * @return array<string, string|null>|null
+     */
+    private static function payment(BusinessDocument $document, array $seller): ?array
+    {
+        if ($document->getType() !== BusinessDocumentType::Invoice) {
+            return null;
+        }
+        if ($document->getPrepaidAt() !== null) {
+            return ['prepaidAt' => $document->getPrepaidAt()->format('d.m.Y'), 'prepaidVia' => $document->getPrepaidVia()];
+        }
+        $iban = (string) ($seller['iban'] ?? '');
+        $name = (string) ($seller['legalName'] ?? '');
+        $reference = (string) ($document->getNumber() ?? '');
+        $payload = EpcQrCode::payload($name, $iban, $seller['bic'] ?? null, $document->getGrossMinor(), $document->getCurrency(), $reference);
+        if ($payload === null) {
+            return null;
+        }
+
+        return [
+            'qr' => EpcQrCode::svg($payload),
+            'name' => $name,
+            'iban' => trim(chunk_split(strtoupper((string) preg_replace('/\s+/', '', $iban)), 4, ' ')),
+            'bic' => $seller['bic'] ?? null,
+            'reference' => $reference,
         ];
     }
 
