@@ -57,7 +57,7 @@ use Symfony\Component\Uid\Uuid;
                 'target' => new QueryParameter(filter: new ExactFilter()),
                 'targetId' => new QueryParameter(filter: new UuidExactFilter()),
                 'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent']),
-                'isHiddenForConnectUsers' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isHiddenForConnectUsers' => new QueryParameter(filter: new ExactFilter(), property: 'isHiddenForConnectUsers', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'createdAt']),
             ],
         ),

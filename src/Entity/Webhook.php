@@ -58,7 +58,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isActive' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isActive' => new QueryParameter(filter: new ExactFilter(), property: 'isActive', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),

@@ -38,8 +38,8 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
             parameters: [
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
-                'isCompleted' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
-                'isDefault' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isCompleted' => new QueryParameter(filter: new ExactFilter(), property: 'isCompleted', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isDefault' => new QueryParameter(filter: new ExactFilter(), property: 'isDefault', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt']),
             ],
         ),

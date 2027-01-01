@@ -51,7 +51,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'slug' => new QueryParameter(filter: new ExactFilter()),
-                'isEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isEnabled' => new QueryParameter(filter: new ExactFilter(), property: 'isEnabled', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),

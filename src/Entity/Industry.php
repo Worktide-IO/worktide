@@ -47,7 +47,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), property: 'isArchived', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'name']),
             ],
         ),

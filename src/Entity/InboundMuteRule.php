@@ -56,7 +56,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
             security: "is_granted('ROLE_USER')",
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
-                'isEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isEnabled' => new QueryParameter(filter: new ExactFilter(), property: 'isEnabled', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),

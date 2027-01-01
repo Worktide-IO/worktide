@@ -51,7 +51,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'workflow' => new QueryParameter(filter: new UuidExactFilter()),
                 'triggerType' => new QueryParameter(filter: new ExactFilter()),
-                'isEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isEnabled' => new QueryParameter(filter: new ExactFilter(), property: 'isEnabled', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'name']),
             ],
         ),

@@ -72,7 +72,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
                 'hostingProvider' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
                 'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
-                'isActive' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isActive' => new QueryParameter(filter: new ExactFilter(), property: 'isActive', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'type', 'createdAt']),
             ],
         ),

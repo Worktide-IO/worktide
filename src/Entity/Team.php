@@ -49,7 +49,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
                 'members' => new QueryParameter(filter: new UuidExactFilter()),
                 'projects' => new QueryParameter(filter: new UuidExactFilter()),
-                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), property: 'isArchived', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'createdAt']),
             ],
         ),
