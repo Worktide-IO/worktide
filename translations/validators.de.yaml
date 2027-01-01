@@ -1,0 +1,22 @@
+# German texts for the API's own validation messages (the key is the English
+# message in the code). Symfony's built-in constraints ship their own translations.
+# The API answers in the user's locale (LocaleSubscriber), so forms can show these as they are.
+"A {{ category }} code has a rate of 0 %.": "Ein Schlüssel der Art {{ category }} hat immer 0 %."
+"A {{ category }} code needs a rate above 0 %; use \"zero\" for a zero rate.": "Ein Schlüssel der Art {{ category }} braucht einen Satz über 0 %; für 0 % die Art „Nullsatz“ wählen."
+"A range that restarts {{ policy }} needs the period in the pattern ({YYYY} or {YY}, plus {MM} for monthly).": "Ein Nummernkreis, der {{ policy }} neu beginnt, braucht den Zeitraum im Muster ({YYYY} oder {YY}, monatlich zusätzlich {MM})."
+"Discount percent and discount days go together.": "Skonto in Prozent und Skontofrist gehören zusammen."
+"Module \"{{ module }}\" is required by \"{{ dependent }}\"; disable that first.": "Das Modul „{{ module }}“ wird von „{{ dependent }}“ gebraucht; schalte das zuerst ab."
+"Module \"{{ module }}\" requires \"{{ required }}\" to be enabled first.": "Das Modul „{{ module }}“ braucht zuerst „{{ required }}“."
+"The discount period must end before the net period.": "Die Skontofrist muss kürzer sein als das Zahlungsziel."
+"The next number cannot be lowered (from {{ old }} to {{ new }}); numbers would be issued twice.": "Die nächste Nummer lässt sich nicht senken (von {{ old }} auf {{ new }}), sonst würden Nummern doppelt vergeben."
+"This document type already has a number range.": "Für diese Belegart gibt es schon einen Nummernkreis."
+"This is not a valid VAT identification number (format or check digit).": "Das ist keine gültige USt-IdNr. (Format oder Prüfziffer)."
+"This module already has an entry; change it instead.": "Für dieses Modul gibt es schon einen Eintrag; ändere diesen."
+"This number is already used by \"{{ partner }}\".": "Diese Nummer hat schon „{{ partner }}“."
+"This partner is deleted.": "Dieser Partner ist gelöscht."
+"This payment term already exists.": "Diese Zahlungsbedingung gibt es schon."
+"This payment term belongs to another workspace.": "Diese Zahlungsbedingung gehört zu einem anderen Workspace."
+"This payment term is switched off.": "Diese Zahlungsbedingung ist abgeschaltet."
+"This tax code already exists.": "Diesen Steuerschlüssel gibt es schon."
+"Use letters, digits and . - _ only.": "Nur Buchstaben, Ziffern und . - _ verwenden."
+"validTo lies before validFrom.": "„Gültig bis“ liegt vor „gültig ab“."
