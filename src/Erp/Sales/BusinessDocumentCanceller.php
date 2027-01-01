@@ -9,7 +9,9 @@ use App\Entity\BusinessDocumentLine;
 use App\Entity\Enum\BusinessDocumentStatus;
 use App\Entity\Enum\BusinessDocumentType as T;
 use App\Entity\User;
+use App\Entity\PaymentAllocation;
 use App\Erp\Billing\BilledTimeEntries;
+use App\Erp\Payments\ReceivableLedger;
 use Brick\Math\BigDecimal;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -31,6 +33,7 @@ final class BusinessDocumentCanceller
         private readonly BusinessDocumentConverter $converter,
         private readonly BusinessDocumentPoster $poster,
         private readonly BilledTimeEntries $billedTime,
+        private readonly ReceivableLedger $receivables,
     ) {}
 
     /**
@@ -47,6 +50,12 @@ final class BusinessDocumentCanceller
         }
         if ($document->getType() === T::Cancellation) {
             throw new DocumentRuleException('A cancellation cannot be cancelled; post a new invoice instead.', conflict: true);
+        }
+
+        if (\in_array($document->getType(), [T::Invoice, T::CreditNote], true)
+            && (int) $this->em->createQuery('SELECT COUNT(a.id) FROM ' . PaymentAllocation::class . ' a WHERE a.document = :doc')
+                ->setParameter('doc', $document)->getSingleScalarResult() > 0) {
+            throw new DocumentRuleException('Payments are allocated to this document: remove them first.', conflict: true);
         }
 
         if (!\in_array($document->getType(), [T::Invoice, T::CreditNote], true)) {
@@ -101,6 +110,8 @@ final class BusinessDocumentCanceller
             if ($document->getType() === T::Invoice) {
                 $this->billedTime->release($document);
             }
+            $this->receivables->documentChanged($document);
+            $this->em->flush();
 
             return $storno;
         });

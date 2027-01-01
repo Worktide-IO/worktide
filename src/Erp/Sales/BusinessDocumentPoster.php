@@ -9,6 +9,7 @@ use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\User;
 use App\Erp\Billing\BilledTimeEntries;
+use App\Erp\Payments\ReceivableLedger;
 use App\Erp\EInvoice\EInvoicePolicy;
 use App\Erp\NumberAllocator;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +29,7 @@ final class BusinessDocumentPoster
         private readonly BusinessDocumentHasher $hasher,
         private readonly EInvoicePolicy $einvoice,
         private readonly BilledTimeEntries $billedTime,
+        private readonly ReceivableLedger $receivables,
     ) {}
 
     /** @throws DocumentRuleException */
@@ -65,6 +67,8 @@ final class BusinessDocumentPoster
             if ($document->getType() === BusinessDocumentType::Invoice) {
                 $this->billedTime->markBilled($document);
             }
+            $this->receivables->documentChanged($document);
+            $this->em->flush();
         });
     }
 

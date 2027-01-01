@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
+use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
 use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
@@ -69,7 +71,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                 'type' => new QueryParameter(filter: new ExactFilter()),
                 'status' => new QueryParameter(filter: new ExactFilter()),
                 'number' => new QueryParameter(filter: new PartialSearchFilter()),
-                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['documentDate', 'number', 'grossMinor', 'createdAt']),
+                'dueDate' => new QueryParameter(filter: new DateFilter()),
+                // Open items: exists[openMinor]=true&exists[settledOn]=false
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['openMinor', 'settledOn']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['documentDate', 'number', 'grossMinor', 'dueDate', 'openMinor', 'createdAt']),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
@@ -288,6 +293,22 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $cancelledAt = null;
 
+    /**
+     * Receivables (erp-plan 2.6, E4): what is still owed on a posted invoice
+     * (positive) or owed back on a credit note that corrects no invoice
+     * (negative), after payments, credit notes and an advance payment.
+     * Null for everything that is not a receivable. Maintained by
+     * ReceivableLedger — never part of the posted content or its hash.
+     */
+    #[ORM\Column(type: 'bigint', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private int|string|null $openMinor = null;
+
+    /** The day the receivable was settled (last payment or credit); null while open. */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $settledOn = null;
+
     /** Last time the document was handed to the mail sender (queued, not delivered). */
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     #[ApiProperty(writable: false)]
@@ -412,6 +433,15 @@ class BusinessDocument
     public function setClosingText(?string $s): self { $this->closingText = $s === null || trim($s) === '' ? null : $s; return $this; }
     public function getSource(): ?BusinessDocument { return $this->source; }
     public function getCorrects(): ?BusinessDocument { return $this->corrects; }
+    public function getOpenMinor(): ?int { return $this->openMinor === null ? null : (int) $this->openMinor; }
+    public function getSettledOn(): ?\DateTimeImmutable { return $this->settledOn; }
+
+    /** @internal ReceivableLedger only */
+    public function settle(?int $openMinor, ?\DateTimeImmutable $settledOn): void
+    {
+        $this->openMinor = $openMinor;
+        $this->settledOn = $settledOn;
+    }
     public function getNetMinor(): int { return (int) $this->netMinor; }
     public function getTaxMinor(): int { return (int) $this->taxMinor; }
     public function getGrossMinor(): int { return (int) $this->grossMinor; }
