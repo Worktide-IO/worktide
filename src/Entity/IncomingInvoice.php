@@ -257,6 +257,19 @@ class IncomingInvoice
         $this->rejectionReason = $reason;
     }
 
+    /** Shown in lists without a second request: the assigned supplier, else the name on the invoice. */
+    #[ApiProperty(writable: false)]
+    public function getSupplierName(): string
+    {
+        return $this->supplier?->getName() ?? $this->sellerName;
+    }
+
+    #[ApiProperty(writable: false)]
+    public function getDecidedByName(): ?string
+    {
+        return $this->decidedBy?->getFullName();
+    }
+
     public function getStatus(): IncomingInvoiceStatus { return $this->status; }
     public function getSupplier(): ?Customer { return $this->supplier; }
     public function setSupplier(?Customer $supplier): self { $this->supplier = $supplier; return $this; }

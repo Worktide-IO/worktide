@@ -83,6 +83,7 @@ final class IncomingInvoicesTest extends WebTestCase
         self::assertNotEmpty($body['lines']);
         self::assertArrayNotHasKey('originalPath', $body);
         self::assertArrayNotHasKey('sellerKey', $body);
+        self::assertSame('Lieferant GmbH', $body['supplierName'], 'the assigned supplier, not the raw seller name');
     }
 
     public function testPersonalMailboxOnlyOnDemandAndOnlyForItsOwner(): void
@@ -174,6 +175,8 @@ final class IncomingInvoicesTest extends WebTestCase
         $this->apiRequest('POST', $iri . '/approve', $this->token($ctx['admin']), ['CONTENT_TYPE' => 'application/json'], '{}');
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
         self::assertSame('approved', $this->jsonBody()['status']);
+        $this->apiGet($iri, $this->token($ctx['member']));
+        self::assertSame($ctx['admin']->getFullName(), $this->jsonBody()['decidedByName']);
         $this->apiRequest('POST', $iri . '/reject', $this->token($ctx['admin']), ['CONTENT_TYPE' => 'application/json'], '{"reason":"doppelt"}');
         self::assertSame(409, $this->responseStatus(), 'decided once');
 
