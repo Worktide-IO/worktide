@@ -385,6 +385,7 @@ final class SalesDocumentsTest extends WebTestCase
 
         $this->apiGet($doc . '/pdf', $this->jwt($ctx['admin']));
         self::assertSame(503, $this->responseStatus());
+        self::assertStringContainsString('lassen sich gerade nicht erstellen', $this->rawBody(), 'still in the user\'s language after the German-only PDF attempt');
 
         // Renamed in between: the late archive still prints the seller as posted.
         $profile = $this->em->getRepository(CompanyProfile::class)->findOneBy(['workspace' => $this->managed($ctx['ws'])]);

@@ -264,3 +264,5 @@ notification:
   file_shared: 'A new file was shared with you'
   task_updated: '%ticket% was updated'
   feedback_reply: 'New reply on your feedback %ticket%'
+portal_sales_documents:
+  pdf_unavailable: PDFs cannot be retrieved right now. Please try again later.
