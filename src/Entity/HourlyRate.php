@@ -149,6 +149,11 @@ class HourlyRate
     public function getNote(): ?string { return $this->note; }
     public function setNote(?string $n): self { $n = $n === null ? null : trim($n); $this->note = $n === '' ? null : $n; return $this; }
 
+    public function getCustomerName(): ?string { return $this->customer?->getName(); }
+    public function getProjectName(): ?string { return $this->project?->getName(); }
+    public function getUserName(): ?string { return $this->user?->getFullName(); }
+    public function getTypeOfWorkName(): ?string { return $this->typeOfWork?->getName(); }
+
     /**
      * Specificity for the resolver: project 8, customer 4, person 2, type 1.
      * Weights are powers of two, so a more important dimension always beats

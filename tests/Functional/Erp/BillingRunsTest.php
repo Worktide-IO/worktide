@@ -240,6 +240,8 @@ final class BillingRunsTest extends WebTestCase
         $admin = $this->jwt($ctx['admin']);
         $this->apiGet('/v1/hourly_rates?workspace=' . $ctx['ws']->getId()->toRfc4122(), $admin);
         self::assertSame(4, $this->jsonBody()['totalItems']);
+        self::assertContains('Website', array_column($this->jsonBody()['member'], 'projectName'), 'names for the list');
+        self::assertContains('Reise', array_column($this->jsonBody()['member'], 'typeOfWorkName'));
         $this->apiRequest('POST', '/v1/hourly_rates', $admin, ['CONTENT_TYPE' => 'application/ld+json'], json_encode(['workspace' => $wsIri, 'rateMinor' => 9000, 'currency' => 'EUR'], \JSON_THROW_ON_ERROR));
         self::assertSame(422, $this->responseStatus(), 'a second workspace default without a start date');
         $other = $this->makeCustomer($this->managed($ctx['ws']), 'Andere AG');
