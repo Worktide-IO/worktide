@@ -4,25 +4,28 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\ExternalReferenceTrait;
 use App\Entity\Trait\TimestampableTrait;
+use App\Entity\Trait\TranslatableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\TaskStatusRepository;
 use Doctrine\ORM\Mapping as ORM;
-use App\Entity\Trait\TranslatableTrait;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 #[ORM\Entity(repositoryClass: TaskStatusRepository::class)]
 #[ORM\Table(name: 'task_statuses')]
@@ -31,16 +34,21 @@ use App\Entity\Trait\TranslatableTrait;
 #[ApiResource(
     shortName: 'TaskStatus',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'isCompleted' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isDefault' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt']),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
         new Delete(),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: ['name' => 'partial', 'workspace' => 'exact'])]
-#[ApiFilter(BooleanFilter::class, properties: ['isCompleted', 'isDefault'])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'position', 'createdAt'])]
 class TaskStatus implements TranslatableInterface
 {
     use TranslatableTrait;

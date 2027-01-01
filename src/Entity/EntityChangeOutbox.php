@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\EntityChangeOutboxStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -57,19 +58,20 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'EntityChangeOutbox',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'entityType' => new QueryParameter(filter: new ExactFilter()),
+                'entityId' => new QueryParameter(filter: new UuidExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'nextAttemptAt']),
+            ],
+        ),
         new Get(),
         new Patch(),
         new Delete(),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'status' => 'exact',
-    'entityType' => 'exact',
-    'entityId' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'nextAttemptAt'])]
 class EntityChangeOutbox
 {
     use EntityIdTrait;

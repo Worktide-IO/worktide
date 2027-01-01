@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\AutomationTriggerType;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -24,6 +24,8 @@ use App\Repository\AutomationRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * "When trigger X fires, run actions Y" — the building block of a Workflow.
@@ -43,20 +45,22 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'Automation',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'workflow' => new QueryParameter(filter: new UuidExactFilter()),
+                'triggerType' => new QueryParameter(filter: new ExactFilter()),
+                'isEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'name']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkflow().getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkflow().getWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getWorkflow().getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'workflow' => 'exact',
-    'triggerType' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isEnabled'])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'name'])]
 class Automation
 {
     use EntityIdTrait;

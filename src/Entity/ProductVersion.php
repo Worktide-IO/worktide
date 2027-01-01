@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProductVersionStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -42,7 +44,16 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'ProductVersion',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'product' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'version' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['releaseDate', 'version', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         // Creation goes through POST /v1/products/{id}/release so latest-version
         // bookkeeping stays consistent; notes/status are editable here.
@@ -50,13 +61,6 @@ use Doctrine\ORM\Mapping as ORM;
         new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'product' => 'exact',
-    'status' => 'exact',
-    'version' => 'partial',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['releaseDate', 'version', 'createdAt'])]
 class ProductVersion
 {
     use EntityIdTrait;

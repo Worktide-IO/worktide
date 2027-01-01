@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use App\ApiPlatform\Filter\UuidExactFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\LeadSource;
 use App\Entity\Enum\LeadStage;
 use App\Entity\Trait\AuditableTrait;
@@ -27,6 +27,8 @@ use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\LeadRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * An acquisition target the research agent found or that was added manually — a
@@ -44,7 +46,23 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'Lead',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'id' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'mission' => new QueryParameter(filter: new UuidExactFilter()),
+                'stage' => new QueryParameter(filter: new ExactFilter()),
+                'source' => new QueryParameter(filter: new ExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'industry' => new QueryParameter(filter: new ExactFilter()),
+                'assignedTo' => new QueryParameter(filter: new UuidExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'isCompany' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['deletedAt', 'convertedCustomer']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'fitScore', 'stage', 'createdAt', 'updatedAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -52,20 +70,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(UuidExactFilter::class, properties: ['id'])]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'mission' => 'exact',
-    'stage' => 'exact',
-    'source' => 'exact',
-    'name' => 'partial',
-    'industry' => 'exact',
-    'assignedTo' => 'exact',
-    'tags.id' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isCompany'])]
-#[ApiFilter(ExistsFilter::class, properties: ['deletedAt', 'convertedCustomer'])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'fitScore', 'stage', 'createdAt', 'updatedAt'])]
 class Lead implements TaggableInterface
 {
     use EntityIdTrait;

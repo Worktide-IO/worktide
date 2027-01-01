@@ -4,79 +4,131 @@ declare(strict_types=1);
 
 namespace App\ApiPlatform\Filter;
 
-use ApiPlatform\Doctrine\Orm\Filter\AbstractFilter;
+use ApiPlatform\Doctrine\Orm\Filter\AbstractUuidFilter;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Parameter;
+use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Parameter as OpenApiParameter;
+use ApiPlatform\State\ParameterNotFound;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\QueryBuilder;
-use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Exact-match filter for Symfony `uuid` (BINARY(16)) columns.
+ * Exact match on a uuid column or an association, by IRI *or* bare uuid.
  *
- * The built-in SearchFilter compares against the raw string and never matches
- * a binary uuid column, so `?targetId=<uuid>` silently returned nothing. This
- * binds a real {@see Uuid} with the `uuid` DBAL type so Doctrine converts it to
- * binary before comparing.
+ * Declared through a QueryParameter (`new QueryParameter(filter: new UuidExactFilter())`).
+ * It replaces two legacy filters with one URL contract:
+ *  - SearchFilter 'exact' on relations, which accepted both `?project=/v1/projects/<uuid>`
+ *    and `?project=<uuid>`. API Platform's IriFilter only takes IRIs (a bare uuid is a
+ *    500, and an invalid entry in a list silently truncates the list), and its
+ *    UuidFilter only takes uuids — both would break existing clients (SPA, portal,
+ *    MCP, personal-access-token users).
+ *  - our old AbstractFilter-based UuidExactFilter on uuid columns (`?id[]=…`, `?targetId=…`).
+ *
+ * Joins, nested paths (`tags.id`, `members.user`), collection associations and the
+ * uuid → BINARY(16) conversion come from AbstractUuidFilter; this class only
+ * normalises the input. Values that are neither a uuid nor an IRI ending in one are
+ * dropped; if none is left the query matches nothing — a malformed filter must never
+ * widen the result to the unfiltered collection.
  */
-final class UuidExactFilter extends AbstractFilter
+final class UuidExactFilter extends AbstractUuidFilter
 {
-    protected function filterProperty(
-        string $property,
-        mixed $value,
-        QueryBuilder $queryBuilder,
-        QueryNameGeneratorInterface $queryNameGenerator,
-        string $resourceClass,
-        ?Operation $operation = null,
-        array $context = [],
-    ): void {
-        if (
-            !$this->isPropertyEnabled($property, $resourceClass)
-            || !$this->isPropertyMapped($property, $resourceClass)
-        ) {
+    private const STRING_SCHEMA = ['type' => 'string'];
+
+    public function apply(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $resourceClass, ?Operation $operation = null, array $context = []): void
+    {
+        $parameter = $context['parameter'] ?? null;
+        if (!$parameter instanceof Parameter) {
             return;
         }
 
-        // Accept a single uuid (?id=<uuid>) or a list (?id[]=a&id[]=b) so callers
-        // can resolve many rows in one request. Invalid entries are dropped.
-        $values = \is_array($value) ? $value : [$value];
+        $value = $parameter->getValue();
+        if ($value instanceof ParameterNotFound || null === $value || '' === $value || [] === $value) {
+            return;
+        }
+
         $uuids = [];
-        foreach ($values as $v) {
-            if (\is_string($v) && Uuid::isValid($v)) {
-                $uuids[] = Uuid::fromString($v);
+        foreach (\is_array($value) ? $value : [$value] as $candidate) {
+            if (null !== $uuid = self::toUuid($candidate)) {
+                $uuids[] = $uuid;
             }
         }
-        if ($uuids === []) {
+
+        if ([] === $uuids) {
+            $queryBuilder->andWhere('1 = 0');
+
             return;
         }
 
-        $alias = $queryBuilder->getRootAliases()[0];
-        // One bound parameter per uuid OR-ed together (equivalent to IN) — keeps
-        // Doctrine's uuid→binary conversion working for every value.
-        $terms = [];
-        foreach ($uuids as $i => $uuid) {
-            $parameter = $queryNameGenerator->generateParameterName($property) . '_' . $i;
-            $terms[] = \sprintf('%s.%s = :%s', $alias, $property, $parameter);
-            $queryBuilder->setParameter($parameter, $uuid, UuidType::NAME);
-        }
-        $queryBuilder->andWhere('(' . implode(' OR ', $terms) . ')');
+        // Keep the caller's shape: a list stays a list (IN), a scalar stays a scalar (=).
+        $normalised = \is_array($value) ? array_values(array_unique($uuids)) : $uuids[0];
+        $context['parameter'] = $parameter->withValue($normalised);
+
+        parent::apply($queryBuilder, $queryNameGenerator, $resourceClass, $operation, $context);
     }
 
     /**
-     * @return array<string, array{property: string, type: string, required: bool, description: string}>
+     * Accepts `<uuid>`, `/v1/projects/<uuid>` or an absolute IRI URL; returns the
+     * canonical rfc4122 string or null.
      */
-    public function getDescription(string $resourceClass): array
+    private static function toUuid(mixed $candidate): ?string
     {
-        $description = [];
-        foreach (array_keys($this->properties ?? []) as $property) {
-            $description[(string) $property] = [
-                'property' => (string) $property,
-                'type' => 'string',
-                'required' => false,
-                'description' => 'Exact match on a uuid property.',
-            ];
+        if (!\is_string($candidate)) {
+            return null;
         }
 
-        return $description;
+        $candidate = trim($candidate);
+        if (str_contains($candidate, '/')) {
+            $path = parse_url($candidate, \PHP_URL_PATH);
+            $candidate = \is_string($path) ? basename(rtrim($path, '/')) : '';
+        }
+
+        return Uuid::isValid($candidate) ? Uuid::fromString($candidate)->toRfc4122() : null;
+    }
+
+    protected function getDoctrineParameterType(): ParameterType
+    {
+        return ParameterType::BINARY;
+    }
+
+    protected function getDoctrineArrayParameterType(): ArrayParameterType
+    {
+        return ArrayParameterType::BINARY;
+    }
+
+    /**
+     * Plain strings, not `format: uuid`: parameter validation is derived from this
+     * schema and would otherwise reject IRIs before the filter sees them.
+     *
+     * @return array<string, mixed>
+     */
+    public function getSchema(Parameter $parameter): array
+    {
+        if (false === $parameter->getCastToArray()) {
+            return self::STRING_SCHEMA;
+        }
+
+        return ['oneOf' => [self::STRING_SCHEMA, ['type' => 'array', 'items' => self::STRING_SCHEMA]]];
+    }
+
+    public function getOpenApiParameters(Parameter $parameter): OpenApiParameter|array|null
+    {
+        $in = $parameter instanceof QueryParameter ? 'query' : 'header';
+        $description = 'Exact match by IRI or uuid.';
+
+        return [
+            new OpenApiParameter(name: $parameter->getKey(), in: $in, description: $description, schema: self::STRING_SCHEMA),
+            new OpenApiParameter(
+                name: $parameter->getKey().'[]',
+                in: $in,
+                description: $description,
+                schema: ['type' => 'array', 'items' => self::STRING_SCHEMA],
+                style: 'deepObject',
+                explode: true,
+            ),
+        ];
     }
 }

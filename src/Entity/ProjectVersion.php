@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\VersionSharing;
 use App\Entity\Enum\VersionStatus;
 use App\Entity\Trait\AuditableTrait;
@@ -60,7 +62,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'ProjectVersion',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'project' => new QueryParameter(filter: new UuidExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'sharing' => new QueryParameter(filter: new ExactFilter()),
+                'effectiveDate' => new QueryParameter(filter: new DateFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['effectiveDate', 'name', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object)"),
@@ -68,15 +81,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'project' => 'exact',
-    'name' => 'partial',
-    'status' => 'exact',
-    'sharing' => 'exact',
-])]
-#[ApiFilter(DateFilter::class, properties: ['effectiveDate'])]
-#[ApiFilter(OrderFilter::class, properties: ['effectiveDate', 'name', 'createdAt'])]
 class ProjectVersion
 {
     use EntityIdTrait;

@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\DocumentBodyFormat;
 use App\Entity\Enum\DocumentWorkflowState;
 use App\Entity\Trait\AuditableTrait;
@@ -28,6 +29,8 @@ use App\Repository\DocumentRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Wiki-style document — rich-text body, hierarchical via parent self-FK,
@@ -56,7 +59,24 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'Document',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'space' => new QueryParameter(filter: new UuidExactFilter()),
+                'parent' => new QueryParameter(filter: new UuidExactFilter()),
+                'project' => new QueryParameter(filter: new UuidExactFilter()),
+                'task' => new QueryParameter(filter: new UuidExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'workflowState' => new QueryParameter(filter: new ExactFilter()),
+                'isPrivate' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isHiddenForConnectUsers' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent', 'space', 'project', 'task', 'deletedAt']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'name', 'updatedAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object)"),
@@ -64,19 +84,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'space' => 'exact',
-    'parent' => 'exact',
-    'project' => 'exact',
-    'task' => 'exact',
-    'name' => 'partial',
-    'tags.id' => 'exact',
-])]
-#[ApiFilter(SearchFilter::class, properties: ['workflowState' => 'exact'])]
-#[ApiFilter(BooleanFilter::class, properties: ['isPrivate', 'isHiddenForConnectUsers', 'isArchived'])]
-#[ApiFilter(ExistsFilter::class, properties: ['parent', 'space', 'project', 'task', 'deletedAt'])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'name', 'updatedAt'])]
 class Document implements TaggableInterface
 {
     use EntityIdTrait;

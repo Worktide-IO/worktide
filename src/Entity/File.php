@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BackedEnumFilter;
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
-use App\ApiPlatform\Filter\UuidExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\FileTarget;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -28,6 +27,8 @@ use App\Repository\FileRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -50,7 +51,23 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'File',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'mimeType' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'uploadedBy' => new QueryParameter(filter: new UuidExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'folder' => new QueryParameter(filter: new UuidExactFilter()),
+                'target' => new QueryParameter(filter: new ExactFilter()),
+                'targetId' => new QueryParameter(filter: new UuidExactFilter()),
+                'isExternal' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isHiddenForConnectUsers' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['folder']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         // POST happens via the FileUploadController — multipart, not JSON.
         new Patch(security: "is_granted('EDIT', object)"),
@@ -58,21 +75,8 @@ use Symfony\Component\Uid\Uuid;
     ],
     mercure: true,
 )]
-// SearchFilter can't match the enum `target` / uuid `targetId` scalar columns,
-// so use BackedEnumFilter + UuidExactFilter (same as AIRecommendation).
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'mimeType' => 'partial',
-    'name' => 'partial',
-    'uploadedBy' => 'exact',
-    'tags.id' => 'exact',
-    'folder' => 'exact',
-])]
-#[ApiFilter(BackedEnumFilter::class, properties: ['target'])]
-#[ApiFilter(UuidExactFilter::class, properties: ['targetId'])]
-#[ApiFilter(BooleanFilter::class, properties: ['isExternal', 'isHiddenForConnectUsers'])]
-#[ApiFilter(ExistsFilter::class, properties: ['folder'])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'createdAt'])]
+// `target` is a native-enum column (ExactFilter), `targetId` a binary uuid column
+// (UuidExactFilter, like the relations) — see AIRecommendation.
 class File implements TaggableInterface
 {
     use EntityIdTrait;
