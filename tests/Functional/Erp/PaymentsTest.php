@@ -190,6 +190,11 @@ final class PaymentsTest extends WebTestCase
         self::assertSame(6900, $this->reload($invoice)->getOpenMinor(), 'removing an allocation reopens its amount');
         $this->apiGet($later, $this->jwt($this->managed($ctx['admin'])));
         self::assertSame(3000, $this->jsonBody()['unallocatedMinor']);
+        $this->apiGet('/v1/payments?workspace=' . $ctx['ws']->getId()->toRfc4122() . '&order[receivedOn]=asc', $this->jwt($this->managed($ctx['admin'])));
+        $list = $this->jsonBody()['member'];
+        self::assertCount(2, $list);
+        self::assertSame([['documentNumber' => $this->reload($invoice)->getNumber(), 'amountMinor' => 5000]], array_map(static fn (array $a) => ['documentNumber' => $a['documentNumber'], 'amountMinor' => $a['amountMinor']], $list[0]['allocationList']));
+        self::assertSame([], $list[1]['allocationList']);
     }
 
     public function testOpenItemsListAndAgeing(): void

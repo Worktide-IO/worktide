@@ -132,6 +132,22 @@ class Payment
     /** @return Collection<int, PaymentAllocation> */
     public function getAllocations(): Collection { return $this->allocations; }
 
+    /**
+     * The allocations as the payment list shows them, without a request per row.
+     *
+     * @return list<array{id: string, document: string, documentNumber: ?string, documentType: string, amountMinor: int}>
+     */
+    public function getAllocationList(): array
+    {
+        return array_values(array_map(static fn (PaymentAllocation $a) => [
+            'id' => (string) $a->getId()?->toRfc4122(),
+            'document' => '/v1/business_documents/' . $a->getDocument()->getId()->toRfc4122(),
+            'documentNumber' => $a->getDocument()->getNumber(),
+            'documentType' => $a->getDocument()->getType()->value,
+            'amountMinor' => $a->getAmountMinor(),
+        ], $this->allocations->toArray()));
+    }
+
     public function describe(?string $reference, ?string $payerName, ?string $note): void
     {
         $this->reference = $reference;
