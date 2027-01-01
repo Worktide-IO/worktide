@@ -9,10 +9,13 @@ use App\Entity\BusinessDocumentLine;
 use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\Enum\TaxCategory;
+use App\Erp\EInvoice\EInvoicePolicy;
+use App\Erp\EInvoice\XRechnungWriter;
 use App\Erp\Pdf\EpcQrCode;
 use App\Erp\Pdf\PdfRenderer;
 use App\Erp\Pdf\PdfUnavailableException;
 use Doctrine\ORM\EntityManagerInterface;
+use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -38,6 +41,8 @@ final class BusinessDocumentPdf
         private readonly EntityManagerInterface $em,
         private readonly LoggerInterface $logger,
         private readonly LocaleSwitcher $localeSwitcher,
+        private readonly EInvoicePolicy $einvoice,
+        private readonly XRechnungWriter $xrechnung,
     ) {}
 
     /**
@@ -56,16 +61,59 @@ final class BusinessDocumentPdf
             return $bytes;
         }
 
+        // The e-invoice first: it is archived even while the PDF service is down.
+        $xml = $this->einvoiceXml($document);
         [$html, $footer] = $this->localeSwitcher->runWithLocale(self::DOCUMENT_LOCALE, fn (): array => $this->renderPages($document));
         $bytes = $this->renderer->render($html, $footer);
         if (!$document->isDraft()) {
-            $path = sprintf('%s/erp/documents/%s.pdf', $document->getWorkspace()->getId()->toRfc4122(), $document->getId()->toRfc4122());
+            if ($xml !== null) {
+                // ZUGFeRD: the archived XRechnung, byte for byte, inside a PDF/A-3.
+                $bytes = (new ZugferdDocumentPdfMerger($xml, $bytes))->generateDocument()->downloadString();
+            }
+            $path = $this->archivePath($document, 'pdf');
             $this->storage->write($path, $bytes);
             $document->archivePdf($path, hash('sha256', $bytes));
             $this->em->flush();
         }
 
         return $bytes;
+    }
+
+    /**
+     * The archived e-invoice XML of a posted document, archiving it on first
+     * request; null where the document is no e-invoice.
+     *
+     * @throws ArchivedPdfTamperedException the stored XML no longer matches its checksum
+     */
+    public function einvoiceXml(BusinessDocument $document): ?string
+    {
+        if ($document->isDraft()) {
+            return null;
+        }
+        $path = $document->getEinvoicePath();
+        if ($path !== null) {
+            $xml = $this->storage->read($path);
+            if (!hash_equals((string) $document->getEinvoiceChecksum(), hash('sha256', $xml))) {
+                throw new ArchivedPdfTamperedException(sprintf('The archived e-invoice of %s does not match its checksum.', $document->getNumber()));
+            }
+
+            return $xml;
+        }
+        if (!$this->einvoice->applies($document)) {
+            return null;
+        }
+        $xml = $this->xrechnung->xml($document);
+        $path = $this->archivePath($document, 'xml');
+        $this->storage->write($path, $xml);
+        $document->archiveEinvoice($path, hash('sha256', $xml));
+        $this->em->flush();
+
+        return $xml;
+    }
+
+    private function archivePath(BusinessDocument $document, string $extension): string
+    {
+        return sprintf('%s/erp/documents/%s.%s', $document->getWorkspace()->getId()->toRfc4122(), $document->getId()->toRfc4122(), $extension);
     }
 
     /** After posting: archive right away, but a missing renderer must not undo the posting — the first download archives then. */
@@ -75,6 +123,9 @@ final class BusinessDocumentPdf
             $this->pdf($document);
         } catch (PdfUnavailableException $e) {
             $this->logger->warning('PDF of {number} not archived yet: {reason}', ['number' => $document->getNumber(), 'reason' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            // The posting is committed already; answering 500 would make it look failed.
+            $this->logger->error('Archiving {number} failed: {reason}', ['number' => $document->getNumber(), 'reason' => $e->getMessage(), 'exception' => $e]);
         }
     }
 

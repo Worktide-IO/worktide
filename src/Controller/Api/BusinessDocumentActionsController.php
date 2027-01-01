@@ -147,6 +147,29 @@ final class BusinessDocumentActionsController
         ]);
     }
 
+    /** The archived XRechnung (CII) of a posted e-invoice — the same XML that is embedded in the PDF. */
+    #[Route(path: '/v1/business_documents/{id}/xrechnung', name: 'api_business_document_xrechnung', requirements: ['id' => self::REQ], methods: ['GET'])]
+    public function xrechnung(string $id): Response
+    {
+        $document = $this->document($id, null);
+        try {
+            $xml = $this->pdf->einvoiceXml($document);
+        } catch (ArchivedPdfTamperedException) {
+            return $this->problem(500, 'The archived e-invoice of this document was altered. Ask an administrator to restore it from a backup.');
+        }
+        if ($xml === null) {
+            return $this->problem(404, 'This document has no e-invoice.');
+        }
+        $name = $document->getNumber() . '.xml';
+
+        return new Response($xml, 200, [
+            'Content-Type' => 'application/xml',
+            'Content-Disposition' => (new ResponseHeaderBag())->makeDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $name, (string) preg_replace('/[^A-Za-z0-9._-]/', '_', $name)),
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     #[Route(path: '/v1/business_documents/{id}/email', name: 'api_business_document_email_draft', requirements: ['id' => self::REQ], methods: ['GET'])]
     public function emailDraft(string $id): JsonResponse
     {

@@ -144,18 +144,30 @@ final class BusinessDocumentMailer
             throw new \LogicException('Posted document without archived PDF.');
         }
 
+        $attachments = [[
+            'storedAt' => $path,
+            'filename' => $document->getNumber() . '.pdf',
+            'mimeType' => 'application/pdf',
+            'sizeBytes' => \strlen($bytes),
+        ]];
+        // Public authorities process the bare XRechnung, not the PDF around it.
+        $xml = ($document->getCustomerSnapshot()['leitwegId'] ?? null) !== null ? $this->pdf->einvoiceXml($document) : null;
+        if ($xml !== null) {
+            $attachments[] = [
+                'storedAt' => $document->getEinvoicePath(),
+                'filename' => $document->getNumber() . '.xml',
+                'mimeType' => 'application/xml',
+                'sizeBytes' => \strlen($xml),
+            ];
+        }
+
         $message = (new OutboundMessage())
             ->setChannel($channel)
             ->setRecipientRaw($to)
             ->setAdditionalRecipients(array_map(static fn (string $a) => ['address' => $a, 'kind' => 'cc'], $cc))
             ->setSubject($subject)
             ->setBody($body)
-            ->setAttachments([[
-                'storedAt' => $path,
-                'filename' => $document->getNumber() . '.pdf',
-                'mimeType' => 'application/pdf',
-                'sizeBytes' => \strlen($bytes),
-            ]])
+            ->setAttachments($attachments)
             ->setCreatedByUser($user)
             ->setStatus(OutboundMessageStatus::Queued);
         $message->setWorkspace($document->getWorkspace());

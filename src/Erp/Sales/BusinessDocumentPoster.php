@@ -8,6 +8,7 @@ use App\Entity\BusinessDocument;
 use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\User;
+use App\Erp\EInvoice\EInvoicePolicy;
 use App\Erp\NumberAllocator;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -24,6 +25,7 @@ final class BusinessDocumentPoster
         private readonly NumberAllocator $numbers,
         private readonly BusinessDocumentCalculator $calculator,
         private readonly BusinessDocumentHasher $hasher,
+        private readonly EInvoicePolicy $einvoice,
     ) {}
 
     /** @throws DocumentRuleException */
@@ -49,7 +51,8 @@ final class BusinessDocumentPoster
             $number = $this->numbers->allocate($document->getWorkspace(), $document->getType(), $document->getDocumentDate());
             $document->markPosted(
                 $number,
-                $seller->snapshot(),
+                // The contact person of the e-invoice (BR-DE-2): whoever posted it.
+                array_replace($seller->snapshot(), ['contactName' => $by?->getFullName()]),
                 BusinessDocumentSnapshots::customer($document),
                 BusinessDocumentSnapshots::paymentTermText($document),
                 $by,
@@ -94,6 +97,7 @@ final class BusinessDocumentPoster
             && (($address['addressLine1'] ?? null) === null || ($address['zip'] ?? null) === null || ($address['city'] ?? null) === null || ($address['country'] ?? null) === null)) {
             throw new DocumentRuleException('An invoice needs the full billing address of the customer.');
         }
+        $this->einvoice->assertComplete($document, $seller);
     }
 
 }

@@ -260,6 +260,20 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?string $pdfChecksum = null;
 
+    /**
+     * The archived e-invoice (XRechnung CII) of a posted invoice, credit note
+     * or cancellation: the legally relevant original (GoBD), written once and
+     * embedded byte for byte into the archived PDF. Storage path, not exposed.
+     */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[ApiProperty(readable: false, writable: false)]
+    private ?string $einvoicePath = null;
+
+    /** SHA-256 of the archived e-invoice XML. */
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?string $einvoiceChecksum = null;
+
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $cancelledAt = null;
@@ -457,6 +471,15 @@ class BusinessDocument
         $this->pdfPath = $path;
         $this->pdfChecksum = $checksum;
     }
+
+    public function archiveEinvoice(string $path, string $checksum): void
+    {
+        $this->einvoicePath = $path;
+        $this->einvoiceChecksum = $checksum;
+    }
+
+    public function getEinvoicePath(): ?string { return $this->einvoicePath; }
+    public function getEinvoiceChecksum(): ?string { return $this->einvoiceChecksum; }
 
     /** @internal BusinessDocumentMailer */
     public function markSent(\DateTimeImmutable $at): void

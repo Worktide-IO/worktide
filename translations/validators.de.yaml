@@ -95,3 +95,11 @@
 "Only invoices can be marked as paid in advance.": "Nur Rechnungen können als vorab bezahlt markiert werden."
 "\"Paid in advance\" must be on or before the document date.": "„Vorab bezahlt am“ darf nicht nach dem Belegdatum liegen."
 "Enter the date of the advance payment.": "Gib das Datum der Vorauszahlung an."
+'Enter a Leitweg-ID like 991-01234-44.': 'Gib eine Leitweg-ID wie 991-01234-44 ein.'
+'E-invoices need the phone number and e-mail address of your company profile.': 'E-Rechnungen brauchen Telefonnummer und E-Mail-Adresse im Firmenprofil.'
+'E-invoices need the VAT ID or tax number of your company profile.': 'E-Rechnungen brauchen die USt-IdNr. oder Steuernummer im Firmenprofil.'
+'E-invoices need the IBAN of your company profile.': 'E-Rechnungen brauchen die IBAN im Firmenprofil.'
+'E-invoices need the e-mail address or Leitweg-ID of the customer.': 'E-Rechnungen brauchen die E-Mail-Adresse oder Leitweg-ID des Kunden.'
+'Reverse charge and intra-community supplies need the VAT IDs of both you and the customer.': 'Reverse Charge und innergemeinschaftliche Lieferungen brauchen die USt-IdNr. von dir und vom Kunden.'
+'The archived e-invoice of this document was altered. Ask an administrator to restore it from a backup.': 'Die archivierte E-Rechnung dieses Belegs wurde verändert. Bitte einen Admin, sie aus einer Sicherung wiederherzustellen.'
+'This document has no e-invoice.': 'Zu diesem Beleg gibt es keine E-Rechnung.'

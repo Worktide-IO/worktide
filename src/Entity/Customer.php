@@ -138,6 +138,14 @@ class Customer
     private ?string $vatId = null;
 
     /**
+     * Leitweg-ID of a German public-sector customer (BT-10 buyer reference and
+     * electronic address of its e-invoices), e.g. 991-01234-44.
+     */
+    #[ORM\Column(length: 46, nullable: true)]
+    #[Assert\Regex(pattern: '/^[0-9]{2,12}(-[0-9A-Za-z]{1,30})?-[0-9]{2}$/', message: 'Enter a Leitweg-ID like 991-01234-44.')]
+    private ?string $leitwegId = null;
+
+    /**
      * Debtor number (accounts receivable), synced from lexoffice
      * (roles.customer.number) or assigned in Worktide. Unique per workspace
      * among live partners ({@see PartnerMasterData}).
@@ -377,6 +385,9 @@ class Customer
         $this->vatId = $v === '' ? null : $v;
         return $this;
     }
+
+    public function getLeitwegId(): ?string { return $this->leitwegId; }
+    public function setLeitwegId(?string $v): self { $this->leitwegId = self::blankToNull($v === null ? null : strtoupper(str_replace(' ', '', $v))); return $this; }
 
     public function getCustomerNumber(): ?string { return $this->customerNumber; }
     public function setCustomerNumber(?string $v): self { $this->customerNumber = self::blankToNull($v); return $this; }

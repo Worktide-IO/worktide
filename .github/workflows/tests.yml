@@ -89,4 +89,27 @@ jobs:
         run: php bin/console doctrine:migrations:migrate --no-interaction --env=test
 
       - name: PHPUnit
+        env:
+          # EInvoiceTest writes every generated XRechnung here for the KoSIT check below.
+          EINVOICE_DUMP_DIR: ${{ runner.temp }}/einvoices
         run: php vendor/bin/phpunit
+
+      - name: Set up Java (KoSIT validator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate e-invoices against XRechnung (KoSIT)
+        env:
+          VALIDATOR: 1.6.3
+          CONFIG: v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip
+        run: |
+          set -euo pipefail
+          test -n "$(ls -A "$RUNNER_TEMP/einvoices")"   # the test must have produced XML
+          cd "$RUNNER_TEMP"
+          curl -fsSLo validator.jar "https://github.com/itplr-kosit/validator/releases/download/v${VALIDATOR}/validator-${VALIDATOR}-standalone.jar"
+          curl -fsSLo config.zip "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/${CONFIG}"
+          unzip -q config.zip -d kosit
+          # Exits non-zero as soon as one document is rejected.
+          java -jar validator.jar -s kosit/scenarios.xml -r kosit einvoices

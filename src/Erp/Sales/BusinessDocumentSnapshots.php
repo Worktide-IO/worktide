@@ -25,6 +25,7 @@ final class BusinessDocumentSnapshots
             'taxNumber' => $customer->getTaxNumber(),
             'isCompany' => $customer->isCompany(),
             'email' => $customer->getInvoiceEmail() ?? $customer->getEmail(),
+            'leitwegId' => $customer->getLeitwegId(),
         ];
     }
 

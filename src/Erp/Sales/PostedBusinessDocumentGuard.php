@@ -34,8 +34,8 @@ final class PostedBusinessDocumentGuard
     /** Fields a posted document may still change (cancelling, bookkeeping columns). */
     private const array MUTABLE_AFTER_POSTING = ['status', 'cancelledAt', 'sentAt', 'updatedAt', 'updatedByUser'];
 
-    /** Set once after posting (the archived PDF), never replaced. */
-    private const array WRITE_ONCE_AFTER_POSTING = ['pdfPath', 'pdfChecksum'];
+    /** Set once after posting (the archived PDF and e-invoice), never replaced. */
+    private const array WRITE_ONCE_AFTER_POSTING = ['pdfPath', 'pdfChecksum', 'einvoicePath', 'einvoiceChecksum'];
 
     public function preUpdate(PreUpdateEventArgs $args): void
     {
