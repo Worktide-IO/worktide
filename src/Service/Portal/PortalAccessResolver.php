@@ -111,6 +111,7 @@ final class PortalAccessResolver
         'files',
         'proposals',
         'invoices',
+        'sales_documents',
         'newsletters',
         'booking',
         'absence',

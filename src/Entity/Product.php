@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\AttributeValueFilter;
 use App\ApiPlatform\Filter\JsonAttributeFilter;
 use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProductStatus;
@@ -34,6 +35,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * An item in the agency's own catalogue of offerings — either a versioned
@@ -74,6 +76,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'stockQty' => new QueryParameter(filter: new RangeFilter()),
                 'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent']),
                 'attr' => new QueryParameter(filter: new JsonAttributeFilter()),
+                'av' => new QueryParameter(filter: new AttributeValueFilter()),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
@@ -161,10 +164,14 @@ class Product implements TranslatableInterface, TaggableInterface
     #[ORM\Column(length: 3, nullable: true)]
     private ?string $currency = null;
 
-    /** Current available stock quantity — volatile; kept as a column so it stays sort/filterable. */
+    /**
+     * Current available stock quantity — volatile; kept as a column so it
+     * stays sort/filterable. Exact decimal (four places, e.g. "12.5000"), not
+     * a float: 0.1 + 0.2 must not drift once stock movements add up (E5).
+     */
     #[ApiProperty]
-    #[ORM\Column(type: 'float', nullable: true)]
-    private ?float $stockQty = null;
+    #[ORM\Column(type: 'decimal', precision: 15, scale: 4, nullable: true)]
+    private ?string $stockQty = null;
 
     /**
      * External identifiers keyed by source system, for reconciliation with several
@@ -200,6 +207,21 @@ class Product implements TranslatableInterface, TaggableInterface
     #[ApiProperty]
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $attributes = null;
+
+    /**
+     * The attribute set: decides which attributes the product form shows and
+     * which are required (erp-plan 2.7). Values live in the typed value tables
+     * and are read and written through /v1/products/{id}/attribute_values.
+     * Changing the set never deletes values — attributes outside the set are
+     * shown as "not in set" and come back when the set includes them again.
+     * A set in use cannot be deleted (ProductAttributeGuardListener, 409).
+     * The database says SET NULL rather than RESTRICT so purging a whole
+     * workspace — which cascades to products and sets at once — cannot trip
+     * over the order; losing the assignment there loses no values.
+     */
+    #[ORM\ManyToOne(targetEntity: ProductAttributeSet::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ProductAttributeSet $attributeSet = null;
 
     /** The newest released version — maintained by ProductCatalogService. */
     #[ApiProperty(writable: false)]
@@ -291,8 +313,24 @@ class Product implements TranslatableInterface, TaggableInterface
     public function getCurrency(): ?string { return $this->currency; }
     public function setCurrency(?string $c): self { $this->currency = $c !== null ? strtolower($c) : null; return $this; }
 
-    public function getStockQty(): ?float { return $this->stockQty; }
-    public function setStockQty(?float $q): self { $this->stockQty = $q; return $this; }
+    public function getStockQty(): ?string { return $this->stockQty; }
+
+    /** Accepts numbers too (imports, old clients); stored normalised to four decimals. */
+    public function setStockQty(string|int|float|null $q): self
+    {
+        if ($q === null || $q === '') {
+            $this->stockQty = null;
+            return $this;
+        }
+        if (\is_string($q) && !is_numeric($q)) {
+            throw new \InvalidArgumentException(\sprintf('Stock quantity "%s" is not a number.', $q));
+        }
+        // Floats go through their shortest round-trip string ("0.1", not 0.1000000000000000055…).
+        $this->stockQty = (string) \Brick\Math\BigDecimal::of(\is_float($q) ? var_export($q, true) : (string) $q)
+            ->toScale(4, \Brick\Math\RoundingMode::HalfUp);
+
+        return $this;
+    }
 
     /** @return array<string, string>|null */
     public function getExternalIds(): ?array { return $this->externalIds; }
@@ -322,6 +360,19 @@ class Product implements TranslatableInterface, TaggableInterface
     public function setAttributesText(?string $t): self { $this->attributesText = $t; return $this; }
 
     /** @return array<string, string>|null */
+    public function getAttributeSet(): ?ProductAttributeSet { return $this->attributeSet; }
+
+    public function setAttributeSet(?ProductAttributeSet $set): self { $this->attributeSet = $set; return $this; }
+
+    #[Assert\Callback]
+    public function validateAttributeSet(ExecutionContextInterface $context): void
+    {
+        // The set arrives as an IRI; a user in two workspaces could pick one of the other.
+        if ($this->attributeSet !== null && isset($this->workspace) && $this->attributeSet->getWorkspace() !== $this->workspace) {
+            $context->buildViolation('This attribute set belongs to another workspace.')->atPath('attributeSet')->addViolation();
+        }
+    }
+
     public function getAttributes(): ?array { return $this->attributes; }
     /** @param array<string, string>|null $a */
     public function setAttributes(?array $a): self { $this->attributes = $a ?: null; return $this; }

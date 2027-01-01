@@ -264,6 +264,8 @@ notification:
   file_shared: 'Neue Datei für Sie bereitgestellt'
   task_updated: '%ticket% wurde aktualisiert'
   feedback_reply: 'Neue Antwort auf Ihr Feedback %ticket%'
+portal_sales_documents:
+  pdf_unavailable: PDFs lassen sich gerade nicht abrufen. Bitte versuchen Sie es später noch einmal.
 error:
   outbound:
     mailbox_not_allowed: Aus diesem Postfach darfst du nicht senden.

@@ -198,6 +198,26 @@ class OutboundMessage
     /** @param array<int, array<string, mixed>> $r */
     public function setAdditionalRecipients(array $r): self { $this->additionalRecipients = $r; return $this; }
 
+    /**
+     * Valid addresses of one kind ('cc' | 'bcc') from {@see $additionalRecipients}.
+     * Adapters put these into headers, so anything that is not a plain address
+     * (CR/LF, display-name syntax) is dropped here rather than trusted.
+     *
+     * @return list<string>
+     */
+    public function additionalAddresses(string $kind): array
+    {
+        $out = [];
+        foreach ($this->additionalRecipients as $r) {
+            $address = \is_array($r) && ($r['kind'] ?? null) === $kind && \is_string($r['address'] ?? null) ? trim($r['address']) : '';
+            if ($address !== '' && filter_var($address, \FILTER_VALIDATE_EMAIL) !== false) {
+                $out[] = $address;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
     public function getSubject(): ?string { return $this->subject; }
     public function setSubject(?string $s): self { $this->subject = $s; return $this; }
 

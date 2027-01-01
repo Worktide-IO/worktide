@@ -501,6 +501,13 @@ final class EmailGmailAdapter implements InboundAdapter, OutboundAdapter, Testab
         $lines = [];
         $lines[] = "From: $from";
         $lines[] = 'To: ' . $message->getRecipientRaw();
+        // Gmail delivers to Bcc and strips the header from the sent copy.
+        if (($cc = $message->additionalAddresses('cc')) !== []) {
+            $lines[] = 'Cc: ' . implode(', ', $cc);
+        }
+        if (($bcc = $message->additionalAddresses('bcc')) !== []) {
+            $lines[] = 'Bcc: ' . implode(', ', $bcc);
+        }
         $lines[] = 'Subject: ' . (string) ($message->getSubject() ?? '(no subject)');
         $lines[] = 'MIME-Version: 1.0';
 

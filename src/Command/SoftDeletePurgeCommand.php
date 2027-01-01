@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Catalog\ProductValueStore;
 use App\Entity\Trait\SoftDeletableTrait;
+use App\Entity\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -24,7 +26,10 @@ final class SoftDeletePurgeCommand extends Command
 {
     private const DEFAULT_DAYS = 30;
 
-    public function __construct(private readonly EntityManagerInterface $em)
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly ProductValueStore $productValues,
+    )
     {
         parent::__construct();
     }
@@ -62,6 +67,16 @@ final class SoftDeletePurgeCommand extends Command
             if ($dryRun) {
                 $io->writeln(sprintf('  %-40s %d', $this->shortName($class), $count));
                 continue;
+            }
+
+            // The workspace cascade reaches the product attributes, which the
+            // value tables reference with RESTRICT — clear those values first.
+            if ($class === Workspace::class) {
+                $ids = array_column($this->em->getConnection()->fetchAllAssociative(
+                    'SELECT id FROM workspaces WHERE deleted_at IS NOT NULL AND deleted_at < :cutoff',
+                    ['cutoff' => $cutoff->format('Y-m-d H:i:s')],
+                ), 'id');
+                $this->productValues->purgeWorkspaces($ids);
             }
 
             // Bulk DELETE per entity. Runs in the SQL layer (no cascade events);

@@ -1,0 +1,104 @@
+{#
+  Swiss QR-bill (SIX Swiss Implementation Guidelines QR-bill 2.3), rendered
+  as its own page and appended after the invoice: Chromium would print the
+  invoice footer over it otherwise. Payment part 210 × 105 mm at the bottom
+  edge of an A4 page; fonts, sizes and boxes as the guidelines prescribe.
+#}
+{% trans_default_domain 'documents' %}
+{% set b = payment.swiss %}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{ 'qrbill.payment_part'|trans }}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  /* Fixed: anchored to the sheet edge itself, not to a box that must not overflow onto a second page. */
+  .qrbill-page { height: 100mm; }
+  .qrbill { position: fixed; left: 0; bottom: 0; width: 210mm; height: 105mm; display: flex; font-family: "Liberation Sans", Arial, Helvetica, sans-serif; color: #000; border-top: 0.2mm dashed #000; }
+  .qrbill .cut { position: absolute; top: -4.2mm; left: 0; right: 0; text-align: center; font-size: 7pt; }
+  .qrbill .scissors { position: absolute; top: -2.6mm; left: 5mm; font-size: 9pt; line-height: 1; }
+  .qrbill .receipt { width: 62mm; height: 105mm; padding: 5mm; border-right: 0.2mm dashed #000; display: flex; flex-direction: column; }
+  .qrbill .part { width: 148mm; height: 105mm; padding: 5mm; display: flex; }
+  .qrbill .title { font-size: 11pt; font-weight: bold; line-height: 1; margin-bottom: 3.5mm; }
+  .qrbill .receipt .info { height: 56mm; }
+  .qrbill .receipt h4 { font-size: 6pt; font-weight: bold; margin: 0; line-height: 9pt; }
+  .qrbill .receipt p { font-size: 8pt; margin: 0 0 9pt; line-height: 9pt; }
+  .qrbill .receipt .amount { height: 14mm; display: flex; gap: 6mm; }
+  .qrbill .receipt .acceptance { font-size: 6pt; font-weight: bold; text-align: right; }
+  .qrbill .left { width: 51mm; display: flex; flex-direction: column; }
+  .qrbill .code { width: 46mm; height: 46mm; margin: 5mm 0; }
+  .qrbill .code svg { display: block; width: 46mm; height: 46mm; }
+  .qrbill .part .amount { display: flex; gap: 6mm; }
+  .qrbill .part h4 { font-size: 8pt; font-weight: bold; margin: 0; line-height: 11pt; }
+  .qrbill .part p { font-size: 10pt; margin: 0 0 11pt; line-height: 11pt; }
+  .qrbill .right { width: 87mm; }
+  .qrbill .blank { position: relative; }
+  .qrbill .blank::before { content: ""; position: absolute; inset: 0; background:
+      linear-gradient(#000, #000) top left / 3mm 0.25mm, linear-gradient(#000, #000) top left / 0.25mm 2mm,
+      linear-gradient(#000, #000) top right / 3mm 0.25mm, linear-gradient(#000, #000) top right / 0.25mm 2mm,
+      linear-gradient(#000, #000) bottom left / 3mm 0.25mm, linear-gradient(#000, #000) bottom left / 0.25mm 2mm,
+      linear-gradient(#000, #000) bottom right / 3mm 0.25mm, linear-gradient(#000, #000) bottom right / 0.25mm 2mm;
+    background-repeat: no-repeat; }
+  .qrbill .receipt .blank { width: 52mm; height: 20mm; }
+  .qrbill .part .blank { width: 65mm; height: 25mm; }
+  .watermark { position: fixed; top: 60mm; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: bold; color: rgba(200, 0, 0, 0.12); transform: rotate(-30deg); font-family: "DejaVu Sans", sans-serif; }
+</style>
+</head>
+<body>
+{% if draft %}<div class="watermark">{{ 'draft'|trans }}</div>{% endif %}
+<div class="qrbill-page">
+  <div class="qrbill">
+    <div class="cut">{{ 'qrbill.separate'|trans }}</div>
+    <div class="scissors">✂</div>
+    <div class="receipt">
+      <div class="title">{{ 'qrbill.receipt'|trans }}</div>
+      <div class="info">
+        <h4>{{ 'qrbill.account'|trans }}</h4>
+        <p>{{ b.iban }}{% for l in b.creditor %}<br>{{ l }}{% endfor %}</p>
+        <h4>{{ 'qrbill.reference'|trans }}</h4>
+        <p>{{ b.reference }}</p>
+        {% if b.debtor %}
+          <h4>{{ 'qrbill.payable_by'|trans }}</h4>
+          <p>{% for l in b.debtor %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+        {% else %}
+          <h4>{{ 'qrbill.payable_by_blank'|trans }}</h4>
+          <div class="blank"></div>
+        {% endif %}
+      </div>
+      <div class="amount">
+        <div><h4>{{ 'qrbill.currency'|trans }}</h4><p>{{ b.currency }}</p></div>
+        <div><h4>{{ 'qrbill.amount'|trans }}</h4><p>{{ b.amount }}</p></div>
+      </div>
+      <div class="acceptance">{{ 'qrbill.acceptance'|trans }}</div>
+    </div>
+    <div class="part">
+      <div class="left">
+        <div class="title">{{ 'qrbill.payment_part'|trans }}</div>
+        <div class="code">{{ b.qr|raw }}</div>
+        <div class="amount">
+          <div><h4>{{ 'qrbill.currency'|trans }}</h4><p>{{ b.currency }}</p></div>
+          <div><h4>{{ 'qrbill.amount'|trans }}</h4><p>{{ b.amount }}</p></div>
+        </div>
+      </div>
+      <div class="right">
+        <h4>{{ 'qrbill.account'|trans }}</h4>
+        <p>{{ b.iban }}{% for l in b.creditor %}<br>{{ l }}{% endfor %}</p>
+        <h4>{{ 'qrbill.reference'|trans }}</h4>
+        <p>{{ b.reference }}</p>
+        {% if b.message %}<h4>{{ 'qrbill.additional'|trans }}</h4><p>{{ b.message }}</p>{% endif %}
+        {% if b.debtor %}
+          <h4>{{ 'qrbill.payable_by'|trans }}</h4>
+          <p>{% for l in b.debtor %}{{ l }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+        {% else %}
+          <h4>{{ 'qrbill.payable_by_blank'|trans }}</h4>
+          <div class="blank"></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

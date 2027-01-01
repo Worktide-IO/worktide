@@ -10,6 +10,7 @@ use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
 use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Doctrine\Orm\Filter\RangeFilter;
 use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
@@ -56,7 +57,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'startsAt' => new QueryParameter(filter: new DateFilter()),
                 'endsAt' => new QueryParameter(filter: new DateFilter()),
                 'createdAt' => new QueryParameter(filter: new DateFilter()),
-                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['task', 'endsAt']),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['task', 'endsAt', 'invoiceLine']),
                 'durationMinutes' => new QueryParameter(filter: new RangeFilter()),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['startsAt', 'endsAt', 'durationMinutes', 'createdAt']),
             ],
@@ -108,6 +109,17 @@ class TimeEntry
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Task $task = null;
+
+    /**
+     * The invoice line this entry was billed on (billing run, E3). Set while
+     * the invoice is a draft — the entry is then reserved and frozen
+     * (TimeEntryBilledGuardListener); posting sets isBilled, cancelling the
+     * invoice or deleting the draft or line releases it again.
+     */
+    #[ORM\ManyToOne(targetEntity: BusinessDocumentLine::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    #[ApiProperty(writable: false)]
+    private ?BusinessDocumentLine $invoiceLine = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $startsAt;
@@ -171,6 +183,10 @@ class TimeEntry
 
     public function isBilled(): bool { return $this->isBilled; }
     public function setIsBilled(bool $v): self { $this->isBilled = $v; return $this; }
+
+    public function getInvoiceLine(): ?BusinessDocumentLine { return $this->invoiceLine; }
+    /** @internal BillingRunExecutor */
+    public function setInvoiceLine(?BusinessDocumentLine $line): self { $this->invoiceLine = $line; return $this; }
 
     public function getTask(): ?Task
     {

@@ -1,0 +1,164 @@
+{#
+  Sales document as rendered by Gotenberg (Chromium, JavaScript off, no URL
+  loads allowed). Everything inline. Layout after DIN 5008 form B: sender
+  line + address window at 45 mm from the top, information block right.
+  Texts come from the "documents" translation domain.
+#}
+{% trans_default_domain 'documents' %}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{ ('type.' ~ type)|trans }} {{ doc.number }}</title>
+<style>
+  /* The footer (business_document_footer.html.twig) lives in the bottom margin; later pages get a top margin. */
+  @page { size: A4; margin: 15mm 0 30mm 0; }
+  @page :first { margin-top: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #1a1a1a; line-height: 1.35; }
+  .page { padding: 0 20mm 0 25mm; position: relative; }
+  .letterhead { height: 27mm; padding-top: 12mm; text-align: right; }
+  .letterhead .name { font-size: 14pt; font-weight: bold; }
+  .top { display: flex; justify-content: space-between; margin-top: 18mm; }
+  .window { width: 85mm; height: 45mm; }
+  .sender { font-size: 7pt; color: #555; border-bottom: 0.3pt solid #999; padding-bottom: 1mm; margin-bottom: 3mm; white-space: nowrap; overflow: hidden; }
+  .recipient div { min-height: 4.2mm; }
+  .info { width: 75mm; font-size: 8.5pt; }
+  .info table { width: 100%; border-collapse: collapse; }
+  .info td { padding: 0.6mm 0; vertical-align: top; }
+  .info td:first-child { color: #555; padding-right: 3mm; white-space: nowrap; }
+  h1 { font-size: 15pt; margin: 8mm 0 2mm; }
+  .subject { font-weight: bold; margin-bottom: 4mm; }
+  .text { white-space: pre-line; margin: 3mm 0; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+  table.lines th { text-align: left; font-size: 8pt; color: #555; font-weight: normal; border-bottom: 0.6pt solid #333; padding: 1.5mm 1mm; }
+  table.lines td { padding: 1.5mm 1mm; border-bottom: 0.3pt solid #ddd; vertical-align: top; }
+  table.lines tr { break-inside: avoid; }
+  .num { text-align: right; white-space: nowrap; }
+  .muted { color: #666; font-size: 8pt; }
+  .desc { white-space: pre-line; color: #444; font-size: 8.5pt; }
+  .textline td { font-weight: bold; border-bottom: none; padding-top: 3mm; }
+  table.totals { margin-left: auto; margin-top: 3mm; border-collapse: collapse; min-width: 80mm; break-inside: avoid; }
+  table.totals td { padding: 1mm; }
+  table.totals tr.gross td { font-weight: bold; border-top: 0.6pt solid #333; font-size: 10.5pt; }
+  .notes { margin-top: 5mm; font-size: 8.5pt; }
+  .pay { margin-top: 6mm; display: flex; gap: 5mm; align-items: flex-start; page-break-inside: avoid; font-size: 8.5pt; }
+  .pay .qr { width: 28mm; height: 28mm; flex: none; }
+  .pay .qr svg { width: 100%; height: 100%; display: block; }
+  .pay table td { padding: 0.3mm 3mm 0.3mm 0; vertical-align: top; }
+  .pay table td:first-child { color: #555; }
+  .pay-title { font-weight: bold; margin-bottom: 1mm; }
+  .prepaid { margin-top: 6mm; padding: 2.5mm 3mm; border: 0.3mm solid #1a7f37; color: #1a5f2b; font-weight: bold; page-break-inside: avoid; }
+  .notes p { margin: 1mm 0; }
+  .watermark { position: fixed; top: 110mm; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: bold; color: rgba(200, 0, 0, 0.12); transform: rotate(-30deg); pointer-events: none; }
+</style>
+</head>
+<body>
+{% if draft %}<div class="watermark">{{ 'draft'|trans }}</div>{% endif %}
+<div class="page">
+  <div class="letterhead"><div class="name">{{ seller.legalName|default('') }}</div></div>
+
+  <div class="top">
+    <div class="window">
+      <div class="sender">{{ seller.legalName|default('') }} · {{ seller.addressLine1|default('') }} · {{ seller.zip|default('') }} {{ seller.city|default('') }}</div>
+      <div class="recipient">
+        {% for l in address %}<div>{{ l }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="info">
+      <table>
+        <tr><td>{{ ('number.' ~ type)|trans }}</td><td>{{ doc.number ?? ('draft'|trans) }}</td></tr>
+        <tr><td>{{ 'date'|trans }}</td><td>{{ doc.documentDate|date('d.m.Y') }}</td></tr>
+        {% if doc.servicePeriodStart and doc.serviceDate %}<tr><td>{{ 'service_period'|trans }}</td><td>{{ doc.servicePeriodStart|date('d.m.Y') }} – {{ doc.serviceDate|date('d.m.Y') }}</td></tr>
+        {% elseif doc.serviceDate %}<tr><td>{{ 'service_date'|trans }}</td><td>{{ doc.serviceDate|date('d.m.Y') }}</td></tr>{% endif %}
+        {% if customer.customerNumber|default(null) %}<tr><td>{{ 'customer_number'|trans }}</td><td>{{ customer.customerNumber }}</td></tr>{% endif %}
+        {% if customer.vatId|default(null) %}<tr><td>{{ 'customer_vat_id'|trans }}</td><td>{{ customer.vatId }}</td></tr>{% endif %}
+        {% if doc.customerReference %}<tr><td>{{ 'customer_reference'|trans }}</td><td>{{ doc.customerReference }}</td></tr>{% endif %}
+        {% if doc.dueDate and type in ['invoice', 'credit_note'] and not doc.prepaidAt %}<tr><td>{{ 'due_date'|trans }}</td><td>{{ doc.dueDate|date('d.m.Y') }}</td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+
+  <h1>{{ ('type.' ~ type)|trans }} {{ doc.number }}</h1>
+  {% if corrects %}<p>{{ 'corrects'|trans({'%type%': ('type.' ~ corrects.type.value)|trans, '%number%': corrects.number, '%date%': corrects.documentDate|date('d.m.Y')}) }}</p>{% endif %}
+  {% if doc.subject %}<div class="subject">{{ doc.subject }}</div>{% endif %}
+  {% if doc.introText %}<div class="text">{{ doc.introText }}</div>{% endif %}
+
+  <table class="lines">
+    <thead>
+      <tr>
+        <th style="width: 8mm">{{ 'col.pos'|trans }}</th>
+        <th>{{ 'col.description'|trans }}</th>
+        <th class="num">{{ 'col.quantity'|trans }}</th>
+        <th>{{ 'col.unit'|trans }}</th>
+        {% if showPrices %}
+          <th class="num">{{ 'col.unit_price'|trans }}</th>
+          <th class="num">{{ 'col.tax_rate'|trans }}</th>
+          <th class="num">{{ 'col.total'|trans }}</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        {% if r.item %}
+          <tr>
+            <td>{{ r.pos }}</td>
+            <td>
+              {{ r.name }}{% if r.sku %} <span class="muted">{{ r.sku }}</span>{% endif %}
+              {% if r.description %}<div class="desc">{{ r.description }}</div>{% endif %}
+              {% if showPrices and r.discount %}<div class="muted">{{ 'discount'|trans({'%rate%': r.discount}) }}</div>{% endif %}
+            </td>
+            <td class="num">{{ r.quantity }}</td>
+            {% set u = ('unit.' ~ r.unit)|trans %}<td>{{ u starts with 'unit.' ? r.unit : u }}</td>
+            {% if showPrices %}
+              <td class="num">{{ r.unitPrice }}</td>
+              <td class="num">{{ r.rate is not null ? r.rate ~ ' %' : '' }}</td>
+              <td class="num">{{ r.net }}</td>
+            {% endif %}
+          </tr>
+        {% else %}
+          <tr class="textline"><td></td><td colspan="{{ showPrices ? 6 : 3 }}">{{ r.name }}{% if r.description %}<div class="desc">{{ r.description }}</div>{% endif %}</td></tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if showPrices %}
+    <table class="totals">
+      <tr><td>{{ 'net_total'|trans }}</td><td class="num">{{ net }}</td></tr>
+      {% for b in breakdown %}
+        <tr><td>{{ ('category.' ~ b.category)|trans({'%rate%': b.rate}) }} {{ 'on'|trans }} {{ b.net }}</td><td class="num">{{ b.tax }}</td></tr>
+      {% endfor %}
+      <tr class="gross"><td>{{ 'gross_total'|trans }}</td><td class="num">{{ gross }}</td></tr>
+    </table>
+  {% endif %}
+
+  {% if payment and payment.swiss is defined %}
+    <p class="notes">{{ 'qrbill.see_payment_part'|trans }}</p>
+  {% elseif payment and payment.prepaidAt is defined %}
+    <div class="prepaid">{{ (payment.prepaidVia ? 'pay.prepaid_via' : 'pay.prepaid')|trans({'%date%': payment.prepaidAt, '%via%': payment.prepaidVia}) }}</div>
+  {% elseif payment %}
+    <div class="pay">
+      <div class="qr">{{ payment.qr|raw }}</div>
+      <div>
+        <div class="pay-title">{{ 'pay.title'|trans }}</div>
+        <table>
+          <tr><td>{{ 'pay.recipient'|trans }}</td><td>{{ payment.name }}</td></tr>
+          <tr><td>IBAN</td><td>{{ payment.iban }}</td></tr>
+          {% if payment.bic %}<tr><td>BIC</td><td>{{ payment.bic }}</td></tr>{% endif %}
+          <tr><td>{{ 'pay.amount'|trans }}</td><td>{{ gross }}</td></tr>
+          <tr><td>{{ 'pay.reference'|trans }}</td><td>{{ payment.reference }}</td></tr>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="notes">
+    {% for n in notes %}<p>{{ n|trans }}</p>{% endfor %}
+    {% if paymentTermText %}<p>{{ paymentTermText }}</p>{% endif %}
+  </div>
+  {% if doc.closingText %}<div class="text">{{ doc.closingText }}</div>{% endif %}
+</div>
+</body>
+</html>

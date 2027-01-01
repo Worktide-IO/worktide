@@ -7,6 +7,7 @@ namespace App\Service\Inbound;
 use App\Channels\AdapterRegistry;
 use App\Entity\Enum\InboundEventState;
 use App\Entity\InboundEvent;
+use App\Erp\EInvoice\IncomingInvoiceImporter;
 use App\Message\DispatchAutomationEventMessage;
 use App\Message\SuggestConversationTicketMessage;
 use Psr\Log\LoggerInterface;
@@ -55,6 +56,8 @@ final class InboundEventProcessor
         // configured, notify it about each processed event. Empty = feature off,
         // so we don't even enqueue a message.
         private readonly string $automationWebhookUrl = '',
+        // Incoming e-invoices (module `einvoice`); optional so unit tests can leave it out.
+        private readonly ?IncomingInvoiceImporter $einvoices = null,
     ) {}
 
     public function process(InboundEvent $event, bool $live = true): void
@@ -72,6 +75,18 @@ final class InboundEventProcessor
         $this->contactResolver->resolveForEvent($event);
 
         $event->setState(InboundEventState::Processed);
+
+        // E-invoices attached to mail in a SHARED mailbox become incoming
+        // invoices (module `einvoice`) — before the mute check, since an
+        // invoice is never noise. Personal mailboxes stay private: there the
+        // user imports on demand. A broken attachment must not stall the inbox.
+        if ($this->einvoices !== null && $channel->isShared() && $event->getAttachments() !== [] && $this->einvoices->isEnabled($event->getWorkspace())) {
+            try {
+                $this->einvoices->importFromEvent($event);
+            } catch (\Throwable $e) {
+                $this->logger->error('E-invoice import of inbound event {event} failed: {reason}', ['event' => $event->getId()?->toRfc4122(), 'reason' => $e->getMessage(), 'exception' => $e]);
+            }
+        }
 
         // Mute rules: suppress a KIND of message (e.g. 2FA/verification noise).
         // A match flags the Conversation with `mutedAt` (kept + searchable, out

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Catalog\JsonAttributeAdopter;
 use App\Controller\Api\Concern\ResolvesWorkspaceMembership;
+use App\Entity\Enum\ProductAttributeInputType;
 use App\Entity\User;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -14,6 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Facet counts for the product catalogue, scoped to the caller's workspace.
@@ -116,9 +120,20 @@ final class ProductFacetsController
             $types,
         )->fetchFirstColumn();
 
+        // A JSON key that has become a typed attribute (JsonAttributeAdopter) is
+        // faceted from the value tables below, not twice.
+        $adoptedCodes = array_flip($conn->executeQuery(
+            'SELECT code FROM product_attributes WHERE workspace_id = :ws',
+            ['ws' => $params['ws']],
+            ['ws' => ParameterType::BINARY],
+        )->fetchFirstColumn());
+
         $attributes = [];
         foreach ($keys as $key) {
             if (!\is_string($key) || !preg_match(self::KEY_RE, $key)) {
+                continue;
+            }
+            if (isset($adoptedCodes[JsonAttributeAdopter::code($key)])) {
                 continue;
             }
             $path = '$."' . str_replace('"', '', $key) . '"';
@@ -162,7 +177,115 @@ final class ProductFacetsController
                 'inStock' => $inStock,
                 // Cast so an empty map serialises as {} (object), not [] (array).
                 'attributes' => (object) $attributes,
+                'attributeFacets' => $this->attributeFacets($conn, $where, $params, $types),
             ],
         ]);
+    }
+
+    /**
+     * Facets of the typed attributes marked filterable (erp-plan 2.7), default
+     * channel only. Options and yes/no give value counts; text gives value
+     * counts under the same cardinality guard as the JSON keys; numbers and
+     * dates give min/max. Filter the list with ?av[<code>]=<value>.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $types
+     * @return list<array<string, mixed>>
+     */
+    private function attributeFacets(Connection $conn, string $where, array $params, array $types): array
+    {
+        $attributes = $conn->executeQuery(
+            'SELECT id, code, name, name_translations, input_type, unit FROM product_attributes
+              WHERE workspace_id = :ws AND is_filterable = 1 AND is_archived = 0 ORDER BY position, code',
+            ['ws' => $params['ws']],
+            ['ws' => ParameterType::BINARY],
+        )->fetchAllAssociative();
+
+        $productIds = "SELECT id FROM products WHERE {$where}";
+        $out = [];
+        foreach ($attributes as $a) {
+            $type = ProductAttributeInputType::tryFrom($a['input_type']);
+            if ($type === null) {
+                continue;
+            }
+            $p = $params + ['attr' => $a['id']];
+            $t = $types + ['attr' => ParameterType::BINARY];
+            $facet = [
+                'code' => $a['code'],
+                'name' => $a['name'],
+                'nameTranslations' => $a['name_translations'] !== null ? json_decode($a['name_translations'], true) : null,
+                'inputType' => $type->value,
+                'unit' => $a['unit'],
+            ];
+
+            if ($type->hasOptions()) {
+                $rows = $conn->executeQuery(
+                    "SELECT o.id, o.name, o.name_translations, o.swatch, COUNT(DISTINCT v.product_id) AS c
+                       FROM product_values_option v JOIN product_attribute_options o ON o.id = v.option_id
+                      WHERE v.attribute_id = :attr AND v.channel = '' AND v.product_id IN ({$productIds})
+                      GROUP BY o.id, o.name, o.name_translations, o.swatch, o.position
+                      ORDER BY o.position, o.name LIMIT " . self::VALUES_PER_FACET,
+                    $p,
+                    $t,
+                )->fetchAllAssociative();
+                $facet['values'] = array_map(static fn (array $r): array => [
+                    'value' => Uuid::fromBinary($r['id'])->toRfc4122(),
+                    'label' => $r['name'],
+                    'labelTranslations' => $r['name_translations'] !== null ? json_decode($r['name_translations'], true) : null,
+                    'swatch' => $r['swatch'],
+                    'count' => (int) $r['c'],
+                ], $rows);
+            } elseif ($type === ProductAttributeInputType::Boolean) {
+                $rows = $conn->executeQuery(
+                    "SELECT value, COUNT(*) AS c FROM product_values_int
+                      WHERE attribute_id = :attr AND channel = '' AND locale = '' AND product_id IN ({$productIds})
+                      GROUP BY value ORDER BY value DESC",
+                    $p,
+                    $t,
+                )->fetchAllAssociative();
+                $facet['values'] = array_map(static fn (array $r): array => ['value' => (string) (int) $r['value'], 'count' => (int) $r['c']], $rows);
+            } elseif ($type === ProductAttributeInputType::Text) {
+                $rows = $conn->executeQuery(
+                    "SELECT value, COUNT(*) AS c FROM product_values_varchar
+                      WHERE attribute_id = :attr AND channel = '' AND locale = '' AND product_id IN ({$productIds})
+                      GROUP BY value ORDER BY c DESC, value ASC LIMIT " . (self::MAX_FACET_VALUES + 1),
+                    $p,
+                    $t,
+                )->fetchAllAssociative();
+                $withValue = array_sum(array_map(static fn (array $r) => (int) $r['c'], $rows));
+                if (
+                    \count($rows) < self::MIN_FACET_VALUES
+                    || \count($rows) > self::MAX_FACET_VALUES
+                    || ($withValue > 0 && \count($rows) / $withValue > self::MAX_UNIQUE_RATIO)
+                ) {
+                    continue;
+                }
+                $facet['values'] = array_map(static fn (array $r): array => ['value' => $r['value'], 'count' => (int) $r['c']], $rows);
+            } elseif (\in_array($type, [ProductAttributeInputType::Number, ProductAttributeInputType::Decimal, ProductAttributeInputType::Date], true)) {
+                $range = $conn->executeQuery(
+                    "SELECT MIN(value) AS mn, MAX(value) AS mx, COUNT(*) AS c FROM {$type->backendTable()}
+                      WHERE attribute_id = :attr AND channel = '' AND locale = '' AND product_id IN ({$productIds})",
+                    $p,
+                    $t,
+                )->fetchAssociative() ?: ['mn' => null, 'mx' => null, 'c' => 0];
+                if ((int) $range['c'] === 0) {
+                    continue;
+                }
+                $facet['range'] = [
+                    'min' => $type === ProductAttributeInputType::Date ? substr((string) $range['mn'], 0, 10) : (string) $range['mn'],
+                    'max' => $type === ProductAttributeInputType::Date ? substr((string) $range['mx'], 0, 10) : (string) $range['mx'],
+                    'count' => (int) $range['c'],
+                ];
+            } else {
+                continue;
+            }
+
+            if (($facet['values'] ?? null) === []) {
+                continue;
+            }
+            $out[] = $facet;
+        }
+
+        return $out;
     }
 }

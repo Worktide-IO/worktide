@@ -8,8 +8,7 @@ use App\Service\I18n\LocaleResolver;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Contracts\Translation\LocaleAwareInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Component\Translation\LocaleSwitcher;
 
 /**
  * Surfaces the resolved display locale to the framework, so `->trans()` and the
@@ -30,7 +29,7 @@ final class LocaleSubscriber implements EventSubscriberInterface
 {
     public function __construct(
         private readonly LocaleResolver $localeResolver,
-        private readonly TranslatorInterface $translator,
+        private readonly LocaleSwitcher $localeSwitcher,
     ) {}
 
     public static function getSubscribedEvents(): array
@@ -46,8 +45,10 @@ final class LocaleSubscriber implements EventSubscriberInterface
         }
         $locale = $this->localeResolver->resolve();
         $event->getRequest()->setLocale($locale);
-        if ($this->translator instanceof LocaleAwareInterface) {
-            $this->translator->setLocale($locale);
-        }
+        // Through the LocaleSwitcher, not the translator directly: it updates every
+        // locale-aware service AND remembers the locale, so a temporary
+        // runWithLocale() (document PDFs are always German) restores the
+        // caller's language afterwards instead of the framework default.
+        $this->localeSwitcher->setLocale($locale);
     }
 }

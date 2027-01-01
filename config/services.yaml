@@ -11,6 +11,10 @@ parameters:
     # Extend this list to enable more languages; the LocaleResolver validates
     # User.preferredLanguage / Workspace.locale against it.
     app.supported_locales: ['de', 'en']
+    # Local file storage (FILE_STORAGE_ADAPTER=local); tests override it below.
+    app.local_upload_dir: '%kernel.project_dir%/var/uploads'
+    # Unset = no PDF renderer (GotenbergPdfRenderer answers "unavailable").
+    env(GOTENBERG_URL): ''
     # Fallback when neither the user nor the workspace resolves to a supported
     # locale. Mirrors framework/translation default_locale.
     app.default_locale: 'en'
@@ -64,7 +68,7 @@ services:
     App\Service\Storage\StorageAdapterFactory:
         arguments:
             $driver: '%env(string:FILE_STORAGE_ADAPTER)%'
-            $localPath: '%kernel.project_dir%/var/uploads'
+            $localPath: '%app.local_upload_dir%'
             $s3Key: '%env(string:S3_KEY)%'
             $s3Secret: '%env(string:S3_SECRET)%'
             $s3Region: '%env(string:S3_REGION)%'
@@ -435,3 +439,15 @@ services:
     App\Channels\Adapter\EmailGraph\GraphSubscriptionManager:
         arguments:
             $publicBase: '%env(OAUTH_REDIRECT_BASE)%'
+
+when@test:
+    parameters:
+        # Files written by tests (uploads, archived PDFs) outlive the rolled-back
+        # database — keep them in the test cache, which cache:clear empties.
+        app.local_upload_dir: '%kernel.cache_dir%/uploads'
+    services:
+        App\Tests\Support\FakePdfRenderer:
+            public: true
+        App\Erp\Pdf\PdfRenderer:
+            alias: App\Tests\Support\FakePdfRenderer
+            public: true
