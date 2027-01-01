@@ -87,3 +87,8 @@
 "You are not allowed to do this with documents.": "Dafür fehlt dir die Berechtigung für Belege."
 "PDFs cannot be created right now. Try again later or ask an administrator to check the PDF service.": "PDFs lassen sich gerade nicht erstellen. Versuch es später noch einmal oder bitte einen Admin, den PDF-Dienst zu prüfen."
 "The archived PDF of this document was altered. Ask an administrator to restore it from a backup.": "Das archivierte PDF dieses Belegs wurde verändert. Bitte einen Admin, es aus einer Sicherung wiederherzustellen."
+'Post the document before sending it — only the archived PDF is sent.': 'Buche den Beleg vor dem Versand – verschickt wird nur das archivierte PDF.'
+'Choose a mailbox you may send from.': 'Wähle ein Postfach, aus dem du senden darfst.'
+'Send to at most {{ max }} recipients.': 'Sende an höchstens {{ max }} Empfänger.'
+'"{{ address }}" is not a valid e-mail address.': '„{{ address }}“ ist keine gültige E-Mail-Adresse.'
+'Subject (up to 250 characters) and text are required.': 'Betreff (bis 250 Zeichen) und Text sind Pflicht.'

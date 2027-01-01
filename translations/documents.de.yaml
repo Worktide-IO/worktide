@@ -64,3 +64,9 @@ unit:
   SET: Satz
   PA: Pck.
 page: Seite
+mail:
+  subject: '%type% %number% – %company%'
+  greeting: 'Guten Tag,'
+  body: 'im Anhang erhalten Sie unsere %type% %number% über %amount%.'
+  body_due: 'im Anhang erhalten Sie unsere %type% %number% über %amount%, zahlbar bis %due%.'
+  closing: "Bei Fragen antworten Sie einfach auf diese E-Mail.\n\nViele Grüße\n%sender%\n%company%"

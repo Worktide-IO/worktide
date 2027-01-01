@@ -64,3 +64,9 @@ unit:
   SET: set
   PA: pack
 page: Page
+mail:
+  subject: '%type% %number% – %company%'
+  greeting: 'Hello,'
+  body: 'please find attached our %type% %number% for %amount%.'
+  body_due: 'please find attached our %type% %number% for %amount%, due by %due%.'
+  closing: "If you have any questions, simply reply to this e-mail.\n\nKind regards\n%sender%\n%company%"

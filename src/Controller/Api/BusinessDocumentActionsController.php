@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\BusinessDocument;
+use App\Entity\Channel;
 use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\Enum\Capability;
@@ -14,6 +15,7 @@ use App\Erp\Sales\BusinessDocumentCanceller;
 use App\Erp\Pdf\PdfUnavailableException;
 use App\Erp\Sales\ArchivedPdfTamperedException;
 use App\Erp\Sales\BusinessDocumentConverter;
+use App\Erp\Sales\BusinessDocumentMailer;
 use App\Erp\Sales\BusinessDocumentPdf;
 use App\Erp\Sales\BusinessDocumentPoster;
 use App\Erp\Sales\DocumentRuleException;
@@ -57,6 +59,7 @@ final class BusinessDocumentActionsController
         private readonly TaxDeterminer $taxes,
         private readonly TranslatorInterface $translator,
         private readonly BusinessDocumentPdf $pdf,
+        private readonly BusinessDocumentMailer $mailer,
     ) {}
 
     #[Route(path: '/v1/business_documents/{id}/post', name: 'api_business_document_post', requirements: ['id' => self::REQ], methods: ['POST'])]
@@ -142,6 +145,49 @@ final class BusinessDocumentActionsController
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/email', name: 'api_business_document_email_draft', requirements: ['id' => self::REQ], methods: ['GET'])]
+    public function emailDraft(string $id): JsonResponse
+    {
+        $document = $this->document($id, Capability::SalesDocumentPost);
+
+        return new JsonResponse($this->mailer->draft($document, $this->user()));
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/email', name: 'api_business_document_email', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function email(string $id, Request $request): JsonResponse
+    {
+        $document = $this->document($id, Capability::SalesDocumentPost);
+        $body = json_decode($request->getContent() ?: '{}', true);
+        $body = \is_array($body) ? $body : [];
+        $channelId = \is_string($body['channel'] ?? null) ? basename($body['channel']) : '';
+        $channel = Uuid::isValid($channelId) ? $this->em->find(Channel::class, Uuid::fromString($channelId)) : null;
+        $cc = array_values(array_filter(\is_array($body['cc'] ?? null) ? $body['cc'] : [], 'is_string'));
+
+        return $this->run(function () use ($document, $channel, $body, $cc): JsonResponse {
+            try {
+                $message = $this->mailer->send(
+                    $document,
+                    $this->user(),
+                    $channel,
+                    \is_string($body['to'] ?? null) ? $body['to'] : '',
+                    $cc,
+                    \is_string($body['subject'] ?? null) ? $body['subject'] : '',
+                    \is_string($body['body'] ?? null) ? $body['body'] : '',
+                );
+            } catch (PdfUnavailableException) {
+                return $this->problem(503, 'PDFs cannot be created right now. Try again later or ask an administrator to check the PDF service.');
+            } catch (ArchivedPdfTamperedException) {
+                return $this->problem(500, 'The archived PDF of this document was altered. Ask an administrator to restore it from a backup.');
+            }
+
+            return new JsonResponse([
+                'outboundMessage' => '/v1/outbound_messages/' . $message->getId()->toRfc4122(),
+                'status' => $message->getStatus()->value,
+                'sentAt' => $document->getSentAt()?->format(\DATE_ATOM),
+            ], 202);
+        });
     }
 
     /** @param callable(): JsonResponse $action */

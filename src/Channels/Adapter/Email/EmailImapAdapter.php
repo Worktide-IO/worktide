@@ -610,6 +610,13 @@ final class EmailImapAdapter implements InboundAdapter, OutboundAdapter, Testabl
                 ->subject((string) ($message->getSubject() ?? '(no subject)'))
                 ->text($message->getBody());
 
+            foreach ($message->additionalAddresses('cc') as $cc) {
+                $email->addCc($cc);
+            }
+            foreach ($message->additionalAddresses('bcc') as $bcc) {
+                $email->addBcc($bcc);
+            }
+
             // HTML variant → multipart/alternative (text stays the fallback).
             $html = $message->getBodyHtml();
             if ($html !== null && $html !== '') {

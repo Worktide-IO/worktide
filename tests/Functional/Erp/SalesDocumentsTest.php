@@ -399,6 +399,83 @@ final class SalesDocumentsTest extends WebTestCase
         self::assertStringNotContainsString('Umbenannt', $fake->lastHtml);
     }
 
+    public function testSendingAPostedInvoiceQueuesTheArchivedPdf(): void
+    {
+        $ctx = $this->seed();
+        $shared = $this->mailbox($ctx['ws'], true, null, 'Buchhaltung');
+        $ownOfMember = $this->mailbox($ctx['ws'], false, $ctx['member'], 'Mein Postfach');
+        $ownOfAdmin = $this->mailbox($ctx['ws'], false, $ctx['admin'], 'Admin privat');
+        $other = $this->seed();
+        $foreign = $this->mailbox($other['ws'], true, null, 'Fremd');
+        $invoice = $this->convert($ctx['admin'], $this->postedQuote($ctx), 'invoice');
+        $this->action($ctx['admin'], $invoice, 'post');
+
+        // Drafts of the dialog: customer address, German text, only allowed mailboxes.
+        $this->apiGet($invoice . '/email', $this->jwt($ctx['member']));
+        self::assertSame(403, $this->responseStatus(), 'sending needs sales_document.post');
+        $this->apiGet($invoice . '/email', $this->jwt($ctx['admin']));
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        $draft = $this->jsonBody();
+        self::assertSame('kunde@example.test', $draft['to']);
+        self::assertMatchesRegularExpression('/^Rechnung RE-\d{4}-\d{5} – Muster GmbH$/', $draft['subject']);
+        self::assertStringEndsWith("Muster GmbH", $draft['body'], 'signed with the company');
+        self::assertStringContainsString('zahlbar bis', $draft['body']);
+        self::assertStringContainsString('119,00', $draft['body']);
+        self::assertSame(['Admin privat', 'Buchhaltung'], array_column($draft['channels'], 'name'), 'shared + own personal, never a colleague\'s personal mailbox');
+
+        $send = fn (array $payload) => $this->apiRequest('POST', $invoice . '/email', $this->jwt($this->managed($ctx['admin'])), ['CONTENT_TYPE' => 'application/json'], json_encode(array_merge([
+            'channel' => '/v1/channels/' . $shared->getId()->toRfc4122(),
+            'to' => 'kunde@example.test', 'cc' => [], 'subject' => 'Rechnung', 'body' => 'Anbei.',
+        ], $payload)));
+
+        foreach ([
+            ['channel' => '/v1/channels/' . $foreign->getId()->toRfc4122()],
+            ['channel' => '/v1/channels/' . $ownOfMember->getId()->toRfc4122()],
+            ['channel' => '/v1/channels/' . $ownOfAdmin->getId()->toRfc4122() . 'x'],
+            ['channel' => null],
+            ['to' => 'kein-mail'],
+            ['cc' => ['ok@example.test', "evil@example.test\r\nBcc: x@example.test"]],
+            ['subject' => '  '],
+            ['subject' => "Rechnung\r\nBcc: x@example.test"],
+            ['body' => ''],
+        ] as $bad) {
+            $this->client->enableProfiler();
+            $send($bad);
+            self::assertSame(422, $this->responseStatus(), json_encode($bad) . ' ' . $this->rawBody());
+            self::assertSame(0, $this->queuedSends(), 'nothing queued for a refused mail');
+        }
+
+        $this->client->enableProfiler();
+        $send(['cc' => ['chef@example.test', 'kunde@example.test', '']]);
+        self::assertSame(202, $this->responseStatus(), $this->rawBody());
+        self::assertSame(1, $this->queuedSends(), 'handed to the async sender');
+        $messageIri = $this->jsonBody()['outboundMessage'];
+        $doc = $this->reload($invoice);
+        self::assertNotNull($doc->getSentAt());
+        $this->em->clear();
+        $message = $this->em->find(\App\Entity\OutboundMessage::class, \Symfony\Component\Uid\Uuid::fromString(basename($messageIri)));
+        self::assertSame('kunde@example.test', $message->getRecipientRaw());
+        self::assertEquals([['address' => 'chef@example.test', 'kind' => 'cc']], $message->getAdditionalRecipients(), 'duplicate and empty cc dropped');
+        self::assertSame($shared->getId()->toRfc4122(), $message->getChannel()->getId()->toRfc4122());
+        $attachment = $message->getAttachments()[0];
+        self::assertSame($doc->getPdfPath(), $attachment['storedAt'], 'the archived PDF, no copy');
+        self::assertSame($doc->getNumber() . '.pdf', $attachment['filename']);
+    }
+
+    public function testDraftsAreNotSent(): void
+    {
+        $ctx = $this->seed();
+        $shared = $this->mailbox($ctx['ws'], true, null, 'Buchhaltung');
+        $doc = $this->quoteWithLine($ctx);
+        $this->apiRequest('POST', $doc . '/email', $this->jwt($this->managed($ctx['admin'])), ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'channel' => '/v1/channels/' . $shared->getId()->toRfc4122(), 'to' => 'kunde@example.test', 'subject' => 'A', 'body' => 'B',
+        ]));
+        self::assertSame(422, $this->responseStatus());
+        self::assertStringContainsString('Buche den Beleg', $this->rawBody());
+        self::assertNull($this->reload($doc)->getSentAt());
+        self::assertSame(0, self::getContainer()->get(FakePdfRenderer::class)->calls, 'no PDF rendered for a refused send');
+    }
+
     // --- helpers ------------------------------------------------------------------
 
     /** @return array{ws: Workspace, owner: User, admin: User, member: User, customer: Customer} */
@@ -446,7 +523,7 @@ final class SalesDocumentsTest extends WebTestCase
             $term->setWorkspace($ws);
             $this->em->persist($term);
         }
-        $c = $this->makeCustomer($ws, $name)->setCountry($country)->setAddressLine1('Hauptstraße 1')->setZip('10115')->setCity('Berlin')->setVatId($vatId)->setPaymentTerm($term);
+        $c = $this->makeCustomer($ws, $name)->setCountry($country)->setAddressLine1('Hauptstraße 1')->setZip('10115')->setCity('Berlin')->setVatId($vatId)->setPaymentTerm($term)->setEmail('kunde@example.test');
         $this->em->flush();
 
         return $c;
@@ -516,6 +593,35 @@ final class SalesDocumentsTest extends WebTestCase
      * @param T $entity
      * @return T
      */
+    private function mailbox(Workspace $ws, bool $shared, ?User $owner, string $name): \App\Entity\Channel
+    {
+        $c = (new \App\Entity\Channel())->setName($name)->setAdapterCode('email_imap')->setIsShared($shared)
+            ->setOwnerUser($owner !== null ? $this->managed($owner) : null)
+            ->setCapabilities([\App\Entity\Enum\ChannelCapability::Inbound->value, \App\Entity\Enum\ChannelCapability::Outbound->value])
+            ->setAddress(strtolower($name) . '@example.test');
+        $c->setWorkspace($this->managed($ws));
+        $this->em->persist($c);
+        $this->em->flush();
+
+        return $c;
+    }
+
+    private function postedQuote(array $ctx): string
+    {
+        $doc = $this->quoteWithLine($ctx);
+        $this->action($ctx['admin'], $doc, 'post');
+
+        return $doc;
+    }
+
+    /** SendOutboundMessage dispatches of the last request (profiler enabled for it). */
+    private function queuedSends(): int
+    {
+        $messages = $this->client->getProfile()->getCollector('messenger')->getMessages();
+
+        return \count(array_filter(iterator_to_array($messages), static fn ($m) => (string) $m['message']['type'] === \App\Message\SendOutboundMessage::class));
+    }
+
     private function managed(object $entity): object
     {
         return $this->em->contains($entity) ? $entity : $this->em->find($entity::class, $entity->getId());

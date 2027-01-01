@@ -418,6 +418,12 @@ final class EmailGraphAdapter implements InboundAdapter, OutboundAdapter, Testab
             ],
             'saveToSentItems' => true,
         ];
+        foreach (['cc' => 'ccRecipients', 'bcc' => 'bccRecipients'] as $kind => $field) {
+            $addresses = $message->additionalAddresses($kind);
+            if ($addresses !== []) {
+                $payload['message'][$field] = array_map(static fn (string $a) => ['emailAddress' => ['address' => $a]], $addresses);
+            }
+        }
 
         // Thread-stitching: add In-Reply-To + References as
         // internetMessageHeaders. Graph silently ignores reserved

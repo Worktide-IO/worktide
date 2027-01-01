@@ -27,7 +27,7 @@ use Twig\Environment;
  */
 final class BusinessDocumentPdf
 {
-    private const string DOCUMENT_LOCALE = 'de';
+    public const string DOCUMENT_LOCALE = 'de';
 
     public function __construct(
         private readonly Environment $twig,

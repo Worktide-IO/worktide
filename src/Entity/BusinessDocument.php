@@ -251,6 +251,11 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $cancelledAt = null;
 
+    /** Last time the document was handed to the mail sender (queued, not delivered). */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $sentAt = null;
+
     /** @var Collection<int, BusinessDocumentLine> */
     #[ORM\OneToMany(targetEntity: BusinessDocumentLine::class, mappedBy: 'document', cascade: ['persist'], orphanRemoval: false)]
     #[ORM\OrderBy(['position' => 'ASC'])]
@@ -378,6 +383,7 @@ class BusinessDocument
     public function getPostedBy(): ?User { return $this->postedBy; }
     public function getContentHash(): ?string { return $this->contentHash; }
     public function getCancelledAt(): ?\DateTimeImmutable { return $this->cancelledAt; }
+    public function getSentAt(): ?\DateTimeImmutable { return $this->sentAt; }
     public function getPdfPath(): ?string { return $this->pdfPath; }
     public function getPdfChecksum(): ?string { return $this->pdfChecksum; }
     /** @return Collection<int, BusinessDocumentLine> */
@@ -433,5 +439,11 @@ class BusinessDocument
     {
         $this->pdfPath = $path;
         $this->pdfChecksum = $checksum;
+    }
+
+    /** @internal BusinessDocumentMailer */
+    public function markSent(\DateTimeImmutable $at): void
+    {
+        $this->sentAt = $at;
     }
 }
