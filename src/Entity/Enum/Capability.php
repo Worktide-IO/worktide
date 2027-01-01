@@ -58,6 +58,8 @@ enum Capability: string
     case SalesDocumentCancel = 'sales_document.cancel';     // cancellation invoices, credit notes
     case IncomingInvoiceCapture = 'incoming_invoice.capture'; // see and import incoming e-invoices, assign the supplier
     case IncomingInvoiceApprove = 'incoming_invoice.approve'; // release or reject them (four-eyes with capture)
+    case HourlyRateManage = 'hourly_rate.manage';           // see and maintain hourly rates (internal prices)
+    case BillingRunExecute = 'billing_run.execute';         // bill time and subscriptions into draft invoices, roll runs back
     case PaymentManage = 'payment.manage';                  // incoming payments, bank import, dunning
     case AccountingExport = 'accounting.export';            // DATEV / Lexoffice hand-over
     case InventoryBook = 'inventory.book';                  // goods receipt, delivery, transfer

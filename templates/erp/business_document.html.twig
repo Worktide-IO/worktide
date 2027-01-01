@@ -70,7 +70,8 @@
       <table>
         <tr><td>{{ ('number.' ~ type)|trans }}</td><td>{{ doc.number ?? ('draft'|trans) }}</td></tr>
         <tr><td>{{ 'date'|trans }}</td><td>{{ doc.documentDate|date('d.m.Y') }}</td></tr>
-        {% if doc.serviceDate %}<tr><td>{{ 'service_date'|trans }}</td><td>{{ doc.serviceDate|date('d.m.Y') }}</td></tr>{% endif %}
+        {% if doc.servicePeriodStart and doc.serviceDate %}<tr><td>{{ 'service_period'|trans }}</td><td>{{ doc.servicePeriodStart|date('d.m.Y') }} – {{ doc.serviceDate|date('d.m.Y') }}</td></tr>
+        {% elseif doc.serviceDate %}<tr><td>{{ 'service_date'|trans }}</td><td>{{ doc.serviceDate|date('d.m.Y') }}</td></tr>{% endif %}
         {% if customer.customerNumber|default(null) %}<tr><td>{{ 'customer_number'|trans }}</td><td>{{ customer.customerNumber }}</td></tr>{% endif %}
         {% if customer.vatId|default(null) %}<tr><td>{{ 'customer_vat_id'|trans }}</td><td>{{ customer.vatId }}</td></tr>{% endif %}
         {% if doc.customerReference %}<tr><td>{{ 'customer_reference'|trans }}</td><td>{{ doc.customerReference }}</td></tr>{% endif %}

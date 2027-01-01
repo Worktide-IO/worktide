@@ -5,6 +5,7 @@ vat_id: VAT ID
 tax_number: Tax number
 managing_directors: Managing directors
 date: Date
+service_period: Service period
 service_date: Service date
 customer_number: Customer number
 customer_vat_id: Your VAT ID
@@ -90,3 +91,8 @@ qrbill:
   currency: 'Currency'
   amount: 'Amount'
   acceptance: 'Acceptance point'
+billing:
+  subject: 'Services %from% – %to%'
+  period: 'Period %from% – %to%'
+  heading_time: Time and materials
+  heading_subscriptions: Recurring services

@@ -29,6 +29,9 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *     change) true, nothing but `isBilled` itself — and `isLocked`, rule 2 —
  *     may change. Correcting a billed entry means un-billing it first, as a
  *     separate, deliberate step. Applies to everyone, managers included.
+ *     1b. An entry on an invoice line (billing run, E3) is frozen the same
+ *     way, isBilled included: it is released by removing it from the
+ *     draft or by cancelling the invoice.
  *  2. Only managers move `isLocked`, on create as well as on update.
  *     "Manager" = holds `time_entry.update_others` (owner/admin by default).
  *     Without this an author could PATCH `isLocked=false` and reopen a
@@ -51,9 +54,10 @@ final class TimeEntryBilledGuardListener
 {
     /**
      * Bookkeeping columns that change on every write and say nothing about
-     * the entry's content.
+     * the entry's content. `invoiceLine` is set only by the billing run
+     * (not writable through the API).
      */
-    private const META_FIELDS = ['updatedAt', 'version', 'updatedByUser'];
+    private const META_FIELDS = ['updatedAt', 'version', 'updatedByUser', 'invoiceLine'];
 
     public function __construct(
         private readonly Security $security,
@@ -106,6 +110,12 @@ final class TimeEntryBilledGuardListener
         // Rule 1 — billed entries are frozen.
         if ($wasBilled && array_diff($changed, ['isBilled', 'isLocked']) !== []) {
             throw new AccessDeniedException('Billed time entries cannot be changed. Reset the billed status first.');
+        }
+
+        // Rule 1b — an entry on an invoice is reserved for it: changing it
+        // would make the invoice wrong. isLocked may still move.
+        if ($entity->getInvoiceLine() !== null && array_diff($changed, ['isLocked']) !== []) {
+            throw new AccessDeniedException('This time entry is on an invoice. Remove it from the invoice draft (or cancel the invoice) to change it.');
         }
 
         $isManager = null;

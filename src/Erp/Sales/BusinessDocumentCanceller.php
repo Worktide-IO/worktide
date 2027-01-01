@@ -9,6 +9,7 @@ use App\Entity\BusinessDocumentLine;
 use App\Entity\Enum\BusinessDocumentStatus;
 use App\Entity\Enum\BusinessDocumentType as T;
 use App\Entity\User;
+use App\Erp\Billing\BilledTimeEntries;
 use Brick\Math\BigDecimal;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -29,6 +30,7 @@ final class BusinessDocumentCanceller
         private readonly EntityManagerInterface $em,
         private readonly BusinessDocumentConverter $converter,
         private readonly BusinessDocumentPoster $poster,
+        private readonly BilledTimeEntries $billedTime,
     ) {}
 
     /**
@@ -72,7 +74,8 @@ final class BusinessDocumentCanceller
                 ->setShippingAddress($document->getShippingAddress())
                 ->setSubject($document->getSubject())
                 ->setCustomerReference($document->getCustomerReference())
-                ->setServiceDate($document->getServiceDate() ?? $document->getDocumentDate());
+                ->setServiceDate($document->getServiceDate() ?? $document->getDocumentDate())
+                ->setServicePeriodStart($document->getServicePeriodStart());
             $storno->setWorkspace($document->getWorkspace());
             $storno->linkTo($document, $document);
 
@@ -93,6 +96,11 @@ final class BusinessDocumentCanceller
             $this->poster->post($storno, $by);
             $document->markCancelled(new \DateTimeImmutable());
             $this->em->flush();
+            // The time is open again; the cancelled invoice's subscription
+            // periods no longer count as billed (BillingPlanner).
+            if ($document->getType() === T::Invoice) {
+                $this->billedTime->release($document);
+            }
 
             return $storno;
         });

@@ -23,7 +23,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *    read-only unless the author also holds `time_entry.update_others`.
  *  - Non-author with the matching `time_entry.*_others` capability → allowed.
  *  - Workspace owner short-circuits via PermissionResolver.
- *  - Billed entries are undeletable for everyone.
+ *  - Billed entries, and entries on an invoice draft, are undeletable for everyone.
  *
  * Field-level rules (frozen billed entries, who may move `isLocked`) live in
  * {@see \App\EventSubscriber\TimeEntryBilledGuardListener}.
@@ -56,7 +56,7 @@ final class TimeEntryVoter extends Voter
         // A billed entry is part of an invoice: nobody deletes it, the
         // workspace owner included. Un-bill it first (TimeEntryBilledGuardListener
         // governs that flip), then delete.
-        if ($attribute === WorktidePermission::DELETE && $subject->isBilled()) {
+        if ($attribute === WorktidePermission::DELETE && ($subject->isBilled() || $subject->getInvoiceLine() !== null)) {
             return false;
         }
 

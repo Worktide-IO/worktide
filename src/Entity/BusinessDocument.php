@@ -127,9 +127,19 @@ class BusinessDocument
     #[ORM\Column(type: 'date_immutable')]
     private \DateTimeImmutable $documentDate;
 
-    /** Leistungsdatum; null = same as the document date. */
+    /** Leistungsdatum; null = same as the document date. With servicePeriodStart: the end of the Leistungszeitraum. */
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $serviceDate = null;
+
+    /** Start of the Leistungszeitraum (§ 14 UStG); needs serviceDate as its end. */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $servicePeriodStart = null;
+
+    /** The billing run that drafted this invoice (E3); rolling the run back deletes its drafts. */
+    #[ORM\ManyToOne(targetEntity: BillingRun::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    #[ApiProperty(writable: false)]
+    private ?BillingRun $billingRun = null;
 
     /** Quotes: valid until. Invoices: due date, set from the payment term when posting if empty. */
     #[ORM\Column(type: 'date_immutable', nullable: true)]
@@ -319,6 +329,9 @@ class BusinessDocument
         if ($this->paymentTerm !== null && $this->paymentTerm->getWorkspace() !== $ws) {
             $context->buildViolation('This payment term belongs to another workspace.')->atPath('paymentTerm')->addViolation();
         }
+        if ($this->servicePeriodStart !== null && ($this->serviceDate === null || $this->servicePeriodStart > $this->serviceDate)) {
+            $context->buildViolation('The service period needs an end on or after its start.')->atPath('servicePeriodStart')->addViolation();
+        }
         foreach (['billingAddress' => $this->billingAddress, 'shippingAddress' => $this->shippingAddress] as $path => $address) {
             if ($address !== null && self::cleanAddress($address) === null) {
                 $context->buildViolation('Use recipient, attention, addressLine1, addressLine2, zip, city and country.')->atPath($path)->addViolation();
@@ -365,6 +378,11 @@ class BusinessDocument
     public function setDocumentDate(\DateTimeImmutable $d): self { $this->documentDate = $d; return $this; }
     public function getServiceDate(): ?\DateTimeImmutable { return $this->serviceDate; }
     public function setServiceDate(?\DateTimeImmutable $d): self { $this->serviceDate = $d; return $this; }
+    public function getServicePeriodStart(): ?\DateTimeImmutable { return $this->servicePeriodStart; }
+    public function setServicePeriodStart(?\DateTimeImmutable $d): self { $this->servicePeriodStart = $d; return $this; }
+    public function getBillingRun(): ?BillingRun { return $this->billingRun; }
+    /** @internal BillingRunExecutor */
+    public function setBillingRun(?BillingRun $run): self { $this->billingRun = $run; return $this; }
     public function getDueDate(): ?\DateTimeImmutable { return $this->dueDate; }
     public function getPrepaidAt(): ?\DateTimeImmutable { return $this->prepaidAt; }
     public function setPrepaidAt(?\DateTimeImmutable $d): self { $this->prepaidAt = $d; return $this; }

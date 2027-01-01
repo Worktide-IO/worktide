@@ -106,6 +106,10 @@ final class XRechnungWriter
 
         // Delivery / service date (BT-72), as the PDF states it.
         $b->setDocumentSupplyChainEvent(self::date($document->getServiceDate() ?? $document->getDocumentDate()));
+        // Invoicing period (BG-14) when the document states a Leistungszeitraum.
+        if ($document->getServicePeriodStart() !== null && $document->getServiceDate() !== null) {
+            $b->setDocumentBillingPeriod(self::date($document->getServicePeriodStart()), self::date($document->getServiceDate()), null);
+        }
         if ($document->getCorrects() !== null) {
             $b->addDocumentInvoiceReferencedDocument((string) $document->getCorrects()->getNumber(), null, self::date($document->getCorrects()->getDocumentDate()));
         }

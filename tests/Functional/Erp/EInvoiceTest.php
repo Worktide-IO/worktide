@@ -41,6 +41,19 @@ final class EInvoiceTest extends WebTestCase
         parent::tearDown();
     }
 
+    public function testServicePeriodBecomesTheInvoicingPeriod(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->invoice($ctx, [
+            ['name' => 'Betreuung', 'quantity' => '3', 'unit' => 'HUR', 'unitPriceNet' => '100', 'taxCode' => 'DE-19'],
+        ], ['servicePeriodStart' => '2026-12-01', 'serviceDate' => '2026-12-31']);
+        $this->action($ctx, $doc, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+
+        $xml = $this->xml($ctx, $doc, 'invoice');
+        self::assertMatchesRegularExpression('#<ram:BillingSpecifiedPeriod>\s*<ram:StartDateTime>\s*<udt:DateTimeString format="102">20261201</udt:DateTimeString>\s*</ram:StartDateTime>\s*<ram:EndDateTime>\s*<udt:DateTimeString format="102">20261231</udt:DateTimeString>#', $xml);
+    }
+
     public function testPostedInvoiceIsAnXRechnungEmbeddedInThePdf(): void
     {
         $ctx = $this->seed();

@@ -5,6 +5,7 @@ vat_id: USt-IdNr.
 tax_number: Steuernummer
 managing_directors: Geschäftsführung
 date: Datum
+service_period: Leistungszeitraum
 service_date: Leistungsdatum
 customer_number: Kundennummer
 customer_vat_id: Ihre USt-IdNr.
@@ -90,3 +91,8 @@ qrbill:
   currency: 'Währung'
   amount: 'Betrag'
   acceptance: 'Annahmestelle'
+billing:
+  subject: 'Leistungen %from% – %to%'
+  period: 'Zeitraum %from% – %to%'
+  heading_time: Leistungen nach Aufwand
+  heading_subscriptions: Laufende Leistungen

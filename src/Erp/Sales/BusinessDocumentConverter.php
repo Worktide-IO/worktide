@@ -60,7 +60,8 @@ final class BusinessDocumentConverter
             ->setShippingAddress($source->getShippingAddress())
             ->setSubject($source->getSubject())
             ->setCustomerReference($source->getCustomerReference())
-            ->setServiceDate($source->getServiceDate());
+            ->setServiceDate($source->getServiceDate())
+            ->setServicePeriodStart($source->getServicePeriodStart());
         $draft->setWorkspace($source->getWorkspace());
         $draft->linkTo($source, $target === T::CreditNote ? $source : null);
 

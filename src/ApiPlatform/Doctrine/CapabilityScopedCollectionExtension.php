@@ -8,6 +8,8 @@ use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Enum\Capability;
+use App\Entity\BillingRun;
+use App\Entity\HourlyRate;
 use App\Entity\IncomingInvoice;
 use App\Entity\User;
 use App\Entity\WorkspaceMember;
@@ -17,12 +19,19 @@ use Doctrine\ORM\QueryBuilder;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
- * Incoming invoices are finance data: the list only shows workspaces where
- * the caller holds `incoming_invoice.capture` (a role override can take it
- * away from members). Items are guarded by the Get operation's security.
+ * Finance data whose lists only show workspaces where the caller holds a
+ * capability — incoming invoices (`incoming_invoice.capture`, a role override
+ * can take it away from members), hourly rates and billing runs. Items are
+ * guarded by the Get operation's security.
  */
-final class IncomingInvoiceCaptureExtension implements QueryCollectionExtensionInterface
+final class CapabilityScopedCollectionExtension implements QueryCollectionExtensionInterface
 {
+    private const array CAPABILITIES = [
+        IncomingInvoice::class => Capability::IncomingInvoiceCapture,
+        HourlyRate::class => Capability::HourlyRateManage,
+        BillingRun::class => Capability::BillingRunExecute,
+    ];
+
     public function __construct(
         private readonly Security $security,
         private readonly EntityManagerInterface $em,
@@ -30,14 +39,15 @@ final class IncomingInvoiceCaptureExtension implements QueryCollectionExtensionI
 
     public function applyToCollection(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $resourceClass, ?Operation $operation = null, array $context = []): void
     {
-        if ($resourceClass !== IncomingInvoice::class || $this->security->isGranted('ROLE_SUPER_ADMIN')) {
+        $capability = self::CAPABILITIES[$resourceClass] ?? null;
+        if ($capability === null || $this->security->isGranted('ROLE_SUPER_ADMIN')) {
             return;
         }
         $user = $this->security->getUser();
         $allowed = [];
         if ($user instanceof User) {
             foreach ($this->em->getRepository(WorkspaceMember::class)->findBy(['user' => $user, 'isActive' => true]) as $member) {
-                if ($this->security->isGranted(Capability::IncomingInvoiceCapture->value, $member->getWorkspace())) {
+                if ($this->security->isGranted($capability->value, $member->getWorkspace())) {
                     $allowed[] = $member->getWorkspace()->getId()->toBinary();
                 }
             }

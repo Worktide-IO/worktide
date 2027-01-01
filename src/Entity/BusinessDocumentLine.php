@@ -142,6 +142,20 @@ class BusinessDocumentLine
     #[ApiProperty(writable: false)]
     private ?BusinessDocumentLine $sourceLine = null;
 
+    /** The subscription this line bills (billing run, E3); with the period it covers. */
+    #[ORM\ManyToOne(targetEntity: ServiceAssignment::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    #[ApiProperty(writable: false)]
+    private ?ServiceAssignment $serviceAssignment = null;
+
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $periodStart = null;
+
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $periodEnd = null;
+
     #[ORM\PrePersist]
     public function syncWorkspace(): void
     {
@@ -237,6 +251,20 @@ class BusinessDocumentLine
 
     /** @internal BusinessDocumentConverter */
     public function setSourceLine(?BusinessDocumentLine $l): self { $this->sourceLine = $l; return $this; }
+
+    public function getServiceAssignment(): ?ServiceAssignment { return $this->serviceAssignment; }
+    public function getPeriodStart(): ?\DateTimeImmutable { return $this->periodStart; }
+    public function getPeriodEnd(): ?\DateTimeImmutable { return $this->periodEnd; }
+
+    /** @internal BillingRunExecutor */
+    public function billSubscription(ServiceAssignment $assignment, \DateTimeImmutable $start, \DateTimeImmutable $end): self
+    {
+        $this->serviceAssignment = $assignment;
+        $this->periodStart = $start;
+        $this->periodEnd = $end;
+
+        return $this;
+    }
 
     /** @internal BusinessDocumentTotalsListener: copies the tax code while drafting */
     public function applyTax(?TaxCategory $category, ?string $ratePercent, int $netMinor): void

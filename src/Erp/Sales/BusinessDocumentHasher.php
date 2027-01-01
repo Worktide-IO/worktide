@@ -60,6 +60,9 @@ final class BusinessDocumentHasher
             'breakdown' => $document->getTaxBreakdown(),
         ];
         // Only when set, so documents posted before these fields existed keep their hash.
+        if ($document->getServicePeriodStart() !== null) {
+            $content['servicePeriodStart'] = $document->getServicePeriodStart()->format('Y-m-d');
+        }
         if ($document->getPrepaidAt() !== null) {
             $content['prepaid'] = ['at' => $document->getPrepaidAt()->format('Y-m-d'), 'via' => $document->getPrepaidVia()];
         }
