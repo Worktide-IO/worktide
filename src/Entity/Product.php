@@ -177,6 +177,18 @@ class Product implements TranslatableInterface, TaggableInterface
     private ?string $stockQty = null;
 
     /**
+     * Stock kept in the journal (E5b): once on, stockQty is the sum of the
+     * warehouse levels and only StockLedger changes it (StockGuardListener).
+     * Switching it on books the current stockQty as the opening balance into
+     * the default warehouse; switching it off needs every level at zero.
+     */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $stockTracked = false;
+
+    /** Set by applyStockTotal() so the guard can tell the ledger from any other write. */
+    private bool $stockWriteByLedger = false;
+
+    /**
      * External identifiers keyed by source system, for reconciliation with several
      * systems at once: {"myfactory": "12345", "shopware": "SW-9"}.
      *
@@ -352,6 +364,25 @@ class Product implements TranslatableInterface, TaggableInterface
     public function setCurrency(?string $c): self { $this->currency = $c !== null ? strtolower($c) : null; return $this; }
 
     public function getStockQty(): ?string { return $this->stockQty; }
+
+    public function isStockTracked(): bool { return $this->stockTracked; }
+    public function setStockTracked(bool $tracked): self { $this->stockTracked = $tracked; return $this; }
+
+    /** @internal StockLedger only: the total over all warehouse levels. */
+    public function applyStockTotal(string $total): void
+    {
+        $this->stockQty = $total;
+        $this->stockWriteByLedger = true;
+    }
+
+    /** @internal StockGuardListener: whether the pending stockQty change came from the ledger (resets). */
+    public function consumeLedgerStockWrite(): bool
+    {
+        $was = $this->stockWriteByLedger;
+        $this->stockWriteByLedger = false;
+
+        return $was;
+    }
 
     /** Accepts numbers too (imports, old clients); stored normalised to four decimals. */
     public function setStockQty(string|int|float|null $q): self
