@@ -24,6 +24,7 @@ use App\Entity\Trait\TranslatableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\CustomFieldDefinitionRepository;
+use App\Validator\CustomFieldSchemaStable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -41,6 +42,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
 #[ORM\Table(name: 'custom_field_definitions')]
 #[ORM\UniqueConstraint(name: 'custom_field_workspace_target_key_unique', columns: ['workspace_id', 'target', 'field_key'])]
 #[ORM\HasLifecycleCallbacks]
+#[CustomFieldSchemaStable]
 #[ApiResource(
     shortName: 'CustomFieldDefinition',
     operations: [
@@ -56,10 +58,14 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'label', 'createdAt']),
             ],
         ),
-        new Get(),
-        new Post(),
-        new Patch(),
-        new Delete(),
+        new Get(security: "is_granted('VIEW', object.getWorkspace())"),
+        // Field definitions are workspace structure, not content: changing or
+        // removing one affects every project/task/time entry carrying a value.
+        // Members edit values; only owner/admin (workspace EDIT) edit the schema.
+        new Post(securityPostDenormalize: "is_granted('EDIT', object.getWorkspace())"),
+        new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
+        // Refused with 409 while values exist — see CustomFieldDefinitionGuardListener.
+        new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
     ],
 )]
 class CustomFieldDefinition implements TranslatableInterface
