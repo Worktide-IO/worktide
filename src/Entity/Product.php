@@ -54,6 +54,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Index(name: 'product_type_idx', columns: ['type'])]
 #[ORM\Index(name: 'product_parent_idx', columns: ['parent_id'])]
 #[ORM\Index(name: 'product_sku_idx', columns: ['sku'])]
+#[ORM\Index(name: 'product_variant_parent_idx', columns: ['variant_parent_id'])]
 #[ORM\HasLifecycleCallbacks]
 #[ApiResource(
     shortName: 'Product',
@@ -71,10 +72,12 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                 'category' => new QueryParameter(filter: new ExactFilter()),
                 'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
                 'parent' => new QueryParameter(filter: new UuidExactFilter()),
+                'variantParent' => new QueryParameter(filter: new UuidExactFilter()),
+                'gtin' => new QueryParameter(filter: new ExactFilter()),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt', 'sku', 'priceCents', 'stockQty', 'syncedAt']),
                 'priceCents' => new QueryParameter(filter: new RangeFilter()),
                 'stockQty' => new QueryParameter(filter: new RangeFilter()),
-                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent']),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent', 'variantParent']),
                 'attr' => new QueryParameter(filter: new JsonAttributeFilter()),
                 'av' => new QueryParameter(filter: new AttributeValueFilter()),
             ],
@@ -223,6 +226,41 @@ class Product implements TranslatableInterface, TaggableInterface
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?ProductAttributeSet $attributeSet = null;
 
+    /**
+     * Unit of measure as UN/ECE Rec. 20 code (C62 piece, HUR hour, KGM kilogram,
+     * MTR metre …) — copied into document lines, where ZUGFeRD needs it (E5a).
+     */
+    #[ApiProperty]
+    #[ORM\Column(length: 8, options: ['default' => 'C62'])]
+    #[Assert\Regex(pattern: '/^[A-Z0-9]{1,8}$/', message: 'Use a unit code such as C62 (piece) or HUR (hour).')]
+    private string $unit = 'C62';
+
+    /** GTIN/EAN (8, 12, 13 or 14 digits, check digit verified) — the key marketplaces match on. */
+    #[ApiProperty]
+    #[ORM\Column(length: 14, nullable: true)]
+    private ?string $gtin = null;
+
+    /** Tax code a new document line takes for this article; the line can still change it. */
+    #[ApiProperty]
+    #[ORM\ManyToOne(targetEntity: TaxCode::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?TaxCode $taxCode = null;
+
+    /**
+     * Variant parent (erp-plan 2.7): a variant is a product of its own (own SKU,
+     * GTIN, stock) that takes attribute values and price from its parent as long
+     * as it has none of its own. Its axis values (colour, size …) are option
+     * values of variant-axis attributes. One level only: a variant has no
+     * variants. Separate from {@see self::$parent}, which sorts the catalogue
+     * tree. Set only by the variant matrix (/v1/product_variants). A parent with
+     * live variants cannot be deleted (ProductVariantGuardListener); SET NULL
+     * only lets the trash purge remove parent and variants in any order.
+     */
+    #[ApiProperty(writable: false)]
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Product $variantParent = null;
+
     /** The newest released version — maintained by ProductCatalogService. */
     #[ApiProperty(writable: false)]
     #[ORM\ManyToOne(targetEntity: ProductVersion::class)]
@@ -370,6 +408,62 @@ class Product implements TranslatableInterface, TaggableInterface
         // The set arrives as an IRI; a user in two workspaces could pick one of the other.
         if ($this->attributeSet !== null && isset($this->workspace) && $this->attributeSet->getWorkspace() !== $this->workspace) {
             $context->buildViolation('This attribute set belongs to another workspace.')->atPath('attributeSet')->addViolation();
+        }
+    }
+
+    public function getUnit(): string { return $this->unit; }
+    public function setUnit(string $u): self { $this->unit = strtoupper(trim($u)) ?: 'C62'; return $this; }
+
+    public function getGtin(): ?string { return $this->gtin; }
+    public function setGtin(?string $g): self
+    {
+        $g = $g !== null ? preg_replace('/[\s-]+/', '', $g) : null;
+        $this->gtin = $g !== '' ? $g : null;
+
+        return $this;
+    }
+
+    public function getTaxCode(): ?TaxCode { return $this->taxCode; }
+    public function setTaxCode(?TaxCode $t): self { $this->taxCode = $t; return $this; }
+
+    public function getVariantParent(): ?self { return $this->variantParent; }
+    public function setVariantParent(?self $p): self { $this->variantParent = $p; return $this; }
+
+    public function isVariant(): bool { return $this->variantParent !== null; }
+
+    /** GS1 check digit: weights 3,1 from the right, over 8/12/13/14 digits. */
+    public static function isValidGtin(string $gtin): bool
+    {
+        if (preg_match('/^(\d{8}|\d{12}|\d{13}|\d{14})$/', $gtin) !== 1) {
+            return false;
+        }
+        $digits = array_reverse(str_split($gtin));
+        $sum = 0;
+        foreach (\array_slice($digits, 1) as $i => $d) {
+            $sum += (int) $d * ($i % 2 === 0 ? 3 : 1);
+        }
+
+        return (10 - $sum % 10) % 10 === (int) $digits[0];
+    }
+
+    #[Assert\Callback]
+    public function validateArticle(ExecutionContextInterface $context): void
+    {
+        if ($this->gtin !== null && !self::isValidGtin($this->gtin)) {
+            $context->buildViolation('This is not a valid GTIN (8, 12, 13 or 14 digits with a correct check digit).')->atPath('gtin')->addViolation();
+        }
+        if (!isset($this->workspace)) {
+            return;
+        }
+        if ($this->taxCode !== null && $this->taxCode->getWorkspace() !== $this->workspace) {
+            $context->buildViolation('This tax code belongs to another workspace.')->atPath('taxCode')->addViolation();
+        }
+        if ($this->variantParent !== null) {
+            if ($this->variantParent->getWorkspace() !== $this->workspace) {
+                $context->buildViolation('This product belongs to another workspace.')->atPath('variantParent')->addViolation();
+            } elseif ($this->variantParent === $this || $this->variantParent->getVariantParent() !== null) {
+                $context->buildViolation('A variant cannot have variants of its own.')->atPath('variantParent')->addViolation();
+            }
         }
     }
 

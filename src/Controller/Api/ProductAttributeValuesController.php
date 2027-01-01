@@ -38,6 +38,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * (members have it by default — maintaining articles is everyday work,
  * changing the attribute schema is not).
  *
+ * A variant also lists its parent's values where it has none of its own,
+ * marked `inherited: true` (axis values are never inherited). Writing one
+ * gives the variant its own value.
+ *
  * Each value says whether its attribute is in the product's set (`inSet`).
  * Values outside the set are kept and shown — nothing is lost when the set
  * changes. Archived attributes are left out unless asked for, and cannot be
@@ -162,7 +166,32 @@ final class ProductAttributeValuesController
                 'locale' => $entry['locale'],
                 'value' => $entry['value'],
                 'inSet' => isset($inSet[$attribute->getId()->toRfc4122()]),
+                'inherited' => false,
             ];
+        }
+
+        // A variant shows what it takes from its parent, marked, where it has no value of its own.
+        $parent = $product->getVariantParent();
+        if ($parent !== null) {
+            $own = [];
+            foreach ($values as $v) {
+                $own[$v['code'] . '|' . $v['channel'] . '|' . $v['locale']] = true;
+            }
+            foreach ($this->values->read($parent) as $entry) {
+                $attribute = $entry['attribute'];
+                if (($attribute->isArchived() && !$includeArchived) || $attribute->isVariantAxis() || isset($own[$attribute->getCode() . '|' . $entry['channel'] . '|' . $entry['locale']])) {
+                    continue;
+                }
+                $values[] = [
+                    'attribute' => '/v1/product_attributes/' . $attribute->getId()->toRfc4122(),
+                    'code' => $attribute->getCode(),
+                    'channel' => $entry['channel'],
+                    'locale' => $entry['locale'],
+                    'value' => $entry['value'],
+                    'inSet' => isset($inSet[$attribute->getId()->toRfc4122()]),
+                    'inherited' => true,
+                ];
+            }
         }
 
         $set = $product->getAttributeSet();

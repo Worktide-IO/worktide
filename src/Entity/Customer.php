@@ -174,6 +174,11 @@ class Customer
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?PaymentTerm $paymentTerm = null;
 
+    /** Price list a new document line for this customer takes its price from (E5a); null = article price. */
+    #[ORM\ManyToOne(targetEntity: PriceList::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?PriceList $priceList = null;
+
     /** Payment term the supplier grants us, for purchase orders and incoming invoices. */
     #[ORM\ManyToOne(targetEntity: PaymentTerm::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
@@ -408,6 +413,9 @@ class Customer
 
     public function getPaymentTerm(): ?PaymentTerm { return $this->paymentTerm; }
     public function setPaymentTerm(?PaymentTerm $term): self { $this->paymentTerm = $term; return $this; }
+
+    public function getPriceList(): ?PriceList { return $this->priceList; }
+    public function setPriceList(?PriceList $list): self { $this->priceList = $list; return $this; }
 
     public function getSupplierPaymentTerm(): ?PaymentTerm { return $this->supplierPaymentTerm; }
     public function setSupplierPaymentTerm(?PaymentTerm $term): self { $this->supplierPaymentTerm = $term; return $this; }
