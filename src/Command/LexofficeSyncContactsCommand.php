@@ -8,6 +8,7 @@ use App\Channels\SyncReentryGuard;
 use App\Entity\Channel;
 use App\Entity\Contact;
 use App\Entity\Customer;
+use App\Erp\VatId;
 use App\Entity\EntitySync;
 use App\Entity\Enum\CustomerStatus;
 use App\Entity\Enum\SyncMode;
@@ -264,7 +265,7 @@ final class LexofficeSyncContactsCommand extends Command
                 $byEmail[mb_strtolower($c->getEmail())] ??= $c;
             }
             if ($c->getVatId() !== null && $c->getVatId() !== '') {
-                $byVat[mb_strtolower(preg_replace('/\s+/', '', $c->getVatId()) ?? '')] ??= $c;
+                $byVat[VatId::normalize($c->getVatId())] ??= $c;
             }
             $byName[mb_strtolower(trim($c->getName()))] ??= $c;
             $norm = $this->normalizeName($c->getName());
@@ -313,7 +314,7 @@ final class LexofficeSyncContactsCommand extends Command
         // NOTE: e-mail is deliberately NOT a match key — shared/agency addresses
         // in the small existing set produce cross-matches. USt-ID → name only.
         if ($vat !== null && $vat !== '') {
-            $key = mb_strtolower(preg_replace('/\s+/', '', $vat) ?? '');
+            $key = VatId::normalize($vat); // same form Customer stores (CHE-…MWST → CHE…)
             $hit = $ok($byVat[$key] ?? null);
             if ($hit !== null) {
                 return $hit;

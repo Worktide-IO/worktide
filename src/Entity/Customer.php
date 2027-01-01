@@ -24,7 +24,9 @@ use App\Entity\Trait\SoftDeletableTrait;
 use App\Entity\Trait\TimestampableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
+use App\Erp\VatId;
 use App\Repository\CustomerRepository;
+use App\Validator\PartnerMasterData;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -56,6 +58,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Index(name: 'customer_workspace_status_idx', columns: ['workspace_id', 'status'])]
 #[ORM\Index(name: 'customer_name_idx', columns: ['workspace_id', 'name'])]
 #[ORM\HasLifecycleCallbacks]
+#[PartnerMasterData]
 #[ApiResource(
     shortName: 'Customer',
     operations: [
@@ -134,9 +137,39 @@ class Customer
     #[ORM\Column(length: 40, nullable: true)]
     private ?string $vatId = null;
 
-    /** Human customer number, synced from lexoffice (roles.customer.number). */
+    /**
+     * Debtor number (accounts receivable), synced from lexoffice
+     * (roles.customer.number) or assigned in Worktide. Unique per workspace
+     * among live partners ({@see PartnerMasterData}).
+     */
     #[ORM\Column(length: 40, nullable: true)]
+    #[Assert\Length(max: 40)]
     private ?string $customerNumber = null;
+
+    /** Creditor number (accounts payable) when the partner is also a supplier. */
+    #[ORM\Column(length: 40, nullable: true)]
+    #[Assert\Length(max: 40)]
+    private ?string $supplierNumber = null;
+
+    /** National tax number (Steuernummer), printed when there is no VAT id. */
+    #[ORM\Column(length: 40, nullable: true)]
+    #[Assert\Length(max: 40)]
+    private ?string $taxNumber = null;
+
+    /** ISO 4217 currency for new documents; null = the workspace currency. */
+    #[ORM\Column(length: 3, nullable: true)]
+    #[Assert\Currency]
+    private ?string $defaultCurrency = null;
+
+    /** Payment term for sales documents to this partner; null = workspace default. */
+    #[ORM\ManyToOne(targetEntity: PaymentTerm::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?PaymentTerm $paymentTerm = null;
+
+    /** Payment term the supplier grants us, for purchase orders and incoming invoices. */
+    #[ORM\ManyToOne(targetEntity: PaymentTerm::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?PaymentTerm $supplierPaymentTerm = null;
 
     #[ORM\Column(length: 254, nullable: true)]
     #[Assert\Email(mode: Assert\Email::VALIDATION_MODE_STRICT)]
@@ -337,10 +370,43 @@ class Customer
     public function setIsVendor(bool $v): self { $this->isVendor = $v; return $this; }
 
     public function getVatId(): ?string { return $this->vatId; }
-    public function setVatId(?string $v): self { $this->vatId = $v; return $this; }
+    /** Stored normalised (uppercase, no separators, CH without MWST suffix), see {@see VatId}. */
+    public function setVatId(?string $v): self
+    {
+        $v = $v === null ? null : VatId::normalize($v);
+        $this->vatId = $v === '' ? null : $v;
+        return $this;
+    }
 
     public function getCustomerNumber(): ?string { return $this->customerNumber; }
-    public function setCustomerNumber(?string $v): self { $this->customerNumber = $v; return $this; }
+    public function setCustomerNumber(?string $v): self { $this->customerNumber = self::blankToNull($v); return $this; }
+
+    public function getSupplierNumber(): ?string { return $this->supplierNumber; }
+    public function setSupplierNumber(?string $v): self { $this->supplierNumber = self::blankToNull($v); return $this; }
+
+    public function getTaxNumber(): ?string { return $this->taxNumber; }
+    public function setTaxNumber(?string $v): self { $this->taxNumber = self::blankToNull($v); return $this; }
+
+    public function getDefaultCurrency(): ?string { return $this->defaultCurrency; }
+    public function setDefaultCurrency(?string $v): self
+    {
+        $v = self::blankToNull($v);
+        $this->defaultCurrency = $v === null ? null : strtoupper($v);
+        return $this;
+    }
+
+    public function getPaymentTerm(): ?PaymentTerm { return $this->paymentTerm; }
+    public function setPaymentTerm(?PaymentTerm $term): self { $this->paymentTerm = $term; return $this; }
+
+    public function getSupplierPaymentTerm(): ?PaymentTerm { return $this->supplierPaymentTerm; }
+    public function setSupplierPaymentTerm(?PaymentTerm $term): self { $this->supplierPaymentTerm = $term; return $this; }
+
+    private static function blankToNull(?string $v): ?string
+    {
+        $v = $v === null ? null : trim($v);
+
+        return $v === '' ? null : $v;
+    }
 
     public function getEmail(): ?string { return $this->email; }
     public function setEmail(?string $v): self { $this->email = $v === null ? null : mb_strtolower(trim($v)); return $this; }

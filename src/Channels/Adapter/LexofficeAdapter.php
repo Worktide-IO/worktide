@@ -13,6 +13,7 @@ use App\Channels\WebhookNotSupportedException;
 use App\Entity\Channel;
 use App\Entity\Contact;
 use App\Entity\Customer;
+use App\Erp\VatId;
 use App\Entity\EntitySync;
 use App\Entity\Enum\CustomerStatus;
 use App\Entity\Enum\InvoiceStatus;
@@ -273,7 +274,8 @@ final class LexofficeAdapter implements InboundAdapter, Testable
      */
     private function candidatesFor(array $all, ?string $vat, string $name, bool $wantCompany): array
     {
-        $vatKey = ($vat !== null && $vat !== '') ? mb_strtolower(preg_replace('/\s+/', '', $vat) ?? '') : null;
+        // Same form Customer stores its VAT id in, so "CHE-123.456.789 MWST" still matches.
+        $vatKey = ($vat !== null && $vat !== '') ? VatId::normalize($vat) : null;
         $nameExact = mb_strtolower(trim($name));
         $nameNorm = $this->normalizeName($name);
 
@@ -283,7 +285,7 @@ final class LexofficeAdapter implements InboundAdapter, Testable
                 continue;
             }
             $cVat = $c->getVatId();
-            if ($vatKey !== null && $cVat !== null && $cVat !== '' && mb_strtolower(preg_replace('/\s+/', '', $cVat) ?? '') === $vatKey) {
+            if ($vatKey !== null && $cVat !== null && $cVat !== '' && VatId::normalize($cVat) === $vatKey) {
                 $hits[(string) $c->getId()] = $c;
                 continue;
             }

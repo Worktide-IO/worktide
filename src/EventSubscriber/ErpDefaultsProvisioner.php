@@ -7,9 +7,11 @@ namespace App\EventSubscriber;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\Enum\WorkspaceModuleCode;
 use App\Entity\NumberRange;
+use App\Entity\PaymentTerm;
 use App\Entity\TaxCode;
 use App\Entity\Workspace;
 use App\Entity\WorkspaceModule;
+use App\Erp\PaymentTermTemplates;
 use App\Erp\TaxCodeTemplates;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,7 +20,8 @@ use Doctrine\ORM\Events;
 
 /**
  * When a module goes on, creates what it cannot work without: number ranges
- * for its document types and — for sales — the DE/AT/CH tax code templates.
+ * for its document types, payment terms (sales and purchasing) and — for
+ * sales — the DE/AT/CH tax code templates.
  *
  * Idempotent: only what is missing is created, so switching a module off and
  * on again keeps the workspace's own changes. Runs in the same flush as the
@@ -53,6 +56,9 @@ final class ErpDefaultsProvisioner
             }
             if ($module->getCode() === WorkspaceModuleCode::Sales) {
                 $this->ensureTaxCodes($em, $workspace);
+            }
+            if (\in_array($module->getCode(), [WorkspaceModuleCode::Sales, WorkspaceModuleCode::Purchasing], true)) {
+                $this->ensurePaymentTerms($em, $workspace);
             }
         }
     }
@@ -90,6 +96,36 @@ final class ErpDefaultsProvisioner
                 ->setPosition($position);
             $code->setWorkspace($workspace);
             $this->schedule($em, $code);
+        }
+    }
+
+    private function ensurePaymentTerms(EntityManagerInterface $em, Workspace $workspace): void
+    {
+        $existing = array_map(
+            static fn (PaymentTerm $t) => $t->getCode(),
+            $em->getRepository(PaymentTerm::class)->findBy(['workspace' => $workspace]),
+        );
+        // Sales and purchasing may be switched on in the same flush: terms
+        // scheduled a moment ago are not in the database yet.
+        foreach ($em->getUnitOfWork()->getScheduledEntityInsertions() as $pending) {
+            if ($pending instanceof PaymentTerm && $pending->getWorkspace() === $workspace) {
+                $existing[] = $pending->getCode();
+            }
+        }
+        foreach (PaymentTermTemplates::all() as $position => $template) {
+            if (\in_array($template['code'], $existing, true)) {
+                continue;
+            }
+            $term = (new PaymentTerm())
+                ->setCode($template['code'])
+                ->setName($template['name'])
+                ->setNetDays($template['netDays'])
+                ->setDiscountPercent($template['discountPercent'])
+                ->setDiscountDays($template['discountDays'])
+                ->setPosition($position);
+            $term->setWorkspace($workspace);
+            $this->schedule($em, $term);
+            $existing[] = $template['code'];
         }
     }
 
