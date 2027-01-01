@@ -71,7 +71,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'project' => new QueryParameter(filter: new UuidExactFilter()),
                 'slug' => new QueryParameter(filter: new ExactFilter()),
                 'title' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isEnabled' => new QueryParameter(filter: new ExactFilter(), property: 'isEnabled', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['title', 'slug', 'createdAt']),
             ],
         ),

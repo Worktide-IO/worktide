@@ -64,7 +64,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isDefault' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isDefault' => new QueryParameter(filter: new ExactFilter(), property: 'isDefault', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt']),
             ],
         ),

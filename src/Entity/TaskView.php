@@ -48,7 +48,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'owner' => new QueryParameter(filter: new UuidExactFilter()),
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isShared' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isShared' => new QueryParameter(filter: new ExactFilter(), property: 'isShared', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'createdAt']),
             ],
         ),

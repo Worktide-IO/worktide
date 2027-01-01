@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
 use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
@@ -21,8 +21,6 @@ use App\Entity\Trait\TimestampableTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\PersonalAccessTokenRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\TypeInfo\Type\BuiltinType;
-use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Long-lived bearer token a user mints for an external system (CI, custom
@@ -57,7 +55,9 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'owner' => new QueryParameter(filter: new UuidExactFilter()),
                 'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
-                'isRevoked' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                // isRevoked() is derived from revokedAt, there is no column to compare:
+                // exists[revokedAt]=true → revoked, =false → still valid.
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['revokedAt']),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),

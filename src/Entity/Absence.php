@@ -57,7 +57,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'user' => new QueryParameter(filter: new UuidExactFilter()),
                 'type' => new QueryParameter(filter: new ExactFilter()),
-                'isReadOnly' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isReadOnly' => new QueryParameter(filter: new ExactFilter(), property: 'isReadOnly', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'startsOn' => new QueryParameter(filter: new DateFilter()),
                 'endsOn' => new QueryParameter(filter: new DateFilter()),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['startsOn', 'endsOn']),

@@ -58,7 +58,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
                 'industry' => new QueryParameter(filter: new ExactFilter()),
                 'assignedTo' => new QueryParameter(filter: new UuidExactFilter()),
                 'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
-                'isCompany' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isCompany' => new QueryParameter(filter: new ExactFilter(), property: 'isCompany', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['deletedAt', 'convertedCustomer']),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'fitScore', 'stage', 'createdAt', 'updatedAt']),
             ],

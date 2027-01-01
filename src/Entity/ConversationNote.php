@@ -52,7 +52,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
             parameters: [
                 'workspace' => new QueryParameter(filter: new UuidExactFilter()),
                 'conversation' => new QueryParameter(filter: new UuidExactFilter()),
-                'isPinned' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isPinned' => new QueryParameter(filter: new ExactFilter(), property: 'isPinned', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
                 'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt']),
             ],
         ),

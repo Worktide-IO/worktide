@@ -43,7 +43,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             parameters: [
                 'contact' => new QueryParameter(filter: new UuidExactFilter()),
                 'address' => new QueryParameter(filter: new ExactFilter()),
-                'isPrimary' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isPrimary' => new QueryParameter(filter: new ExactFilter(), property: 'isPrimary', nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
