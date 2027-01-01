@@ -30,6 +30,7 @@ final class TaxCodeTemplates
             ['code' => 'DE-RC', 'name' => 'Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG)', 'country' => 'DE', 'category' => TaxCategory::ReverseCharge, 'rate' => '0.00', 'validFrom' => null],
             ['code' => 'DE-IGL', 'name' => 'Innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)', 'country' => 'DE', 'category' => TaxCategory::IntraCommunity, 'rate' => '0.00', 'validFrom' => null],
             ['code' => 'DE-EXPORT', 'name' => 'Ausfuhrlieferung (§ 4 Nr. 1a UStG)', 'country' => 'DE', 'category' => TaxCategory::Export, 'rate' => '0.00', 'validFrom' => null],
+            ['code' => 'DE-NS', 'name' => 'Nicht steuerbar (z. B. Mahngebühr)', 'country' => 'DE', 'category' => TaxCategory::OutOfScope, 'rate' => '0.00', 'validFrom' => null],
 
             ['code' => 'AT-20', 'name' => 'Umsatzsteuer 20 %', 'country' => 'AT', 'category' => TaxCategory::Standard, 'rate' => '20.00', 'validFrom' => null],
             ['code' => 'AT-13', 'name' => 'Umsatzsteuer 13 %', 'country' => 'AT', 'category' => TaxCategory::Reduced, 'rate' => '13.00', 'validFrom' => null],
@@ -38,12 +39,14 @@ final class TaxCodeTemplates
             ['code' => 'AT-RC', 'name' => 'Übergang der Steuerschuld (§ 19 UStG)', 'country' => 'AT', 'category' => TaxCategory::ReverseCharge, 'rate' => '0.00', 'validFrom' => null],
             ['code' => 'AT-IGL', 'name' => 'Innergemeinschaftliche Lieferung (Art. 7 UStG)', 'country' => 'AT', 'category' => TaxCategory::IntraCommunity, 'rate' => '0.00', 'validFrom' => null],
             ['code' => 'AT-EXPORT', 'name' => 'Ausfuhrlieferung (§ 7 UStG)', 'country' => 'AT', 'category' => TaxCategory::Export, 'rate' => '0.00', 'validFrom' => null],
+            ['code' => 'AT-NS', 'name' => 'Nicht steuerbar (z. B. Mahngebühr)', 'country' => 'AT', 'category' => TaxCategory::OutOfScope, 'rate' => '0.00', 'validFrom' => null],
 
             ['code' => 'CH-8.1', 'name' => 'MWST Normalsatz 8,1 %', 'country' => 'CH', 'category' => TaxCategory::Standard, 'rate' => '8.10', 'validFrom' => '2024-01-01'],
             ['code' => 'CH-2.6', 'name' => 'MWST reduzierter Satz 2,6 %', 'country' => 'CH', 'category' => TaxCategory::Reduced, 'rate' => '2.60', 'validFrom' => '2024-01-01'],
             ['code' => 'CH-3.8', 'name' => 'MWST Sondersatz Beherbergung 3,8 %', 'country' => 'CH', 'category' => TaxCategory::Special, 'rate' => '3.80', 'validFrom' => '2024-01-01'],
             ['code' => 'CH-EXEMPT', 'name' => 'Von der Steuer ausgenommen (Art. 21 MWSTG)', 'country' => 'CH', 'category' => TaxCategory::Exempt, 'rate' => '0.00', 'validFrom' => null],
             ['code' => 'CH-EXPORT', 'name' => 'Ausfuhr, von der Steuer befreit (Art. 23 MWSTG)', 'country' => 'CH', 'category' => TaxCategory::Export, 'rate' => '0.00', 'validFrom' => null],
+            ['code' => 'CH-NS', 'name' => 'Nicht steuerbar (z. B. Mahngebühr)', 'country' => 'CH', 'category' => TaxCategory::OutOfScope, 'rate' => '0.00', 'validFrom' => null],
         ];
     }
 }

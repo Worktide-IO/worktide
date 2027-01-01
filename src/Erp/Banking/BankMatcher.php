@@ -89,6 +89,13 @@ final class BankMatcher
             // One customer per payment: keep the documents of the customer named first.
             $first = reset($named);
             $named = array_filter($named, static fn (BusinessDocument $d) => $d->getCustomer() === $first->getCustomer());
+            // A dunning notice quotes the invoice number: its open fee belongs to the same payment.
+            foreach ($open as $d) {
+                if ($d->getType() === BusinessDocumentType::DunningNotice && $d->getSource() !== null
+                    && isset($named[$d->getSource()->getId()->toRfc4122()]) && $fits($d)) {
+                    $named[$d->getId()->toRfc4122()] = $d;
+                }
+            }
 
             return $this->result('high', 'reference', $first->getCustomer(), array_values($named), $amount);
         }
@@ -197,7 +204,7 @@ final class BankMatcher
         )
             ->setParameter('ws', $ws)
             ->setParameter('posted', BusinessDocumentStatus::Posted)
-            ->setParameter('types', [BusinessDocumentType::Invoice, BusinessDocumentType::CreditNote])
+            ->setParameter('types', [BusinessDocumentType::Invoice, BusinessDocumentType::CreditNote, BusinessDocumentType::DunningNotice])
             ->getResult();
     }
 

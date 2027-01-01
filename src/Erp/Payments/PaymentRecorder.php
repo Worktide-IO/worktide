@@ -235,7 +235,7 @@ final class PaymentRecorder
             throw new DocumentRuleException('This document belongs to another workspace.');
         }
         if ($doc->getStatus() !== BusinessDocumentStatus::Posted
-            || !\in_array($doc->getType(), [T::Invoice, T::CreditNote], true)
+            || !\in_array($doc->getType(), [T::Invoice, T::CreditNote, T::DunningNotice], true)
             || ($doc->getType() === T::CreditNote && $doc->getCorrects() !== null)) {
             throw new DocumentRuleException('Payments settle posted invoices and credit notes; {{ number }} is neither.', $number);
         }

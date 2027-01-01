@@ -66,6 +66,10 @@ final class BusinessDocumentHasher
         if ($document->getPrepaidAt() !== null) {
             $content['prepaid'] = ['at' => $document->getPrepaidAt()->format('Y-m-d'), 'via' => $document->getPrepaidVia()];
         }
+        // Only dunning notices carry it; leaving the key out otherwise keeps the hashes of earlier documents valid.
+        if ($document->getDunningSnapshot() !== null) {
+            $content['dunning'] = $document->getDunningSnapshot();
+        }
 
         return hash('sha256', json_encode(self::canonical($content), \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION | \JSON_THROW_ON_ERROR));
     }

@@ -106,6 +106,7 @@ class BusinessDocument
         BusinessDocumentType::Invoice,
         BusinessDocumentType::CreditNote,
         BusinessDocumentType::Cancellation,
+        BusinessDocumentType::DunningNotice,
     ];
 
     #[ORM\Column(type: 'string', length: 20, enumType: BusinessDocumentType::class)]
@@ -309,6 +310,25 @@ class BusinessDocument
     #[ApiProperty(writable: false)]
     private ?\DateTimeImmutable $settledOn = null;
 
+    /** Invoices: the highest dunning level of a posted notice, 0 when never dunned (DunningState). */
+    #[ORM\Column(type: 'smallint', options: ['default' => 0])]
+    #[ApiProperty(writable: false)]
+    private int $dunnedLevel = 0;
+
+    /** Invoices: date of the latest posted dunning notice. */
+    #[ORM\Column(type: 'date_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $dunnedOn = null;
+
+    /**
+     * Dunning notices: what the notice demands, frozen when it is posted —
+     * level, the invoice with what was paid and is open, earlier unpaid fees,
+     * the total and the new deadline. Printed and hashed.
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?array $dunningSnapshot = null;
+
     /** Last time the document was handed to the mail sender (queued, not delivered). */
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     #[ApiProperty(writable: false)]
@@ -336,6 +356,9 @@ class BusinessDocument
             && \in_array($this->type, [BusinessDocumentType::Cancellation], true)
             && $this->corrects === null) {
             $context->buildViolation('A cancellation is created by cancelling an invoice.')->atPath('type')->addViolation();
+        }
+        if ($this->type === BusinessDocumentType::DunningNotice && $this->source === null) {
+            $context->buildViolation('A dunning notice is created by the dunning run.')->atPath('type')->addViolation();
         }
         $ws = $this->workspace ?? null;
         if ($ws === null) {
@@ -437,6 +460,22 @@ class BusinessDocument
     public function getSettledOn(): ?\DateTimeImmutable { return $this->settledOn; }
 
     /** @internal ReceivableLedger only */
+    public function getDunnedLevel(): int { return $this->dunnedLevel; }
+    public function getDunnedOn(): ?\DateTimeImmutable { return $this->dunnedOn; }
+
+    /** @internal DunningState only */
+    public function markDunned(int $level, ?\DateTimeImmutable $on): void
+    {
+        $this->dunnedLevel = $level;
+        $this->dunnedOn = $on;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getDunningSnapshot(): ?array { return $this->dunningSnapshot; }
+
+    /** @internal DunningState only, while the notice is a draft */
+    public function setDunningSnapshot(?array $snapshot): void { $this->dunningSnapshot = $snapshot; }
+
     public function settle(?int $openMinor, ?\DateTimeImmutable $settledOn): void
     {
         $this->openMinor = $openMinor;

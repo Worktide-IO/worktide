@@ -23,6 +23,7 @@ type:
   invoice: Rechnung
   credit_note: Gutschrift
   cancellation: Stornorechnung
+  dunning_notice: Mahnung
 number:
   quote: Angebotsnummer
   order: Auftragsnummer
@@ -30,6 +31,7 @@ number:
   invoice: Rechnungsnummer
   credit_note: Gutschriftsnummer
   cancellation: Stornonummer
+  dunning_notice: Mahnungsnummer
 col:
   pos: Pos.
   description: Bezeichnung
@@ -47,6 +49,7 @@ category:
   reverse_charge: Reverse Charge
   intra_community: innergemeinschaftliche Lieferung
   export: Ausfuhrlieferung
+  out_of_scope: nicht steuerbar
 note:
   small_business_de: Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
   small_business_at: Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.
@@ -96,3 +99,10 @@ billing:
   period: 'Zeitraum %from% – %to%'
   heading_time: Leistungen nach Aufwand
   heading_subscriptions: Laufende Leistungen
+dunning:
+  invoice: 'Rechnung %number% vom %date%, fällig am %due%'
+  paid: Bereits bezahlt
+  open: Offener Rechnungsbetrag
+  earlier_fees: Mahngebühren aus früheren Mahnungen
+  fee: Mahngebühr
+  total: 'Zu zahlen bis %deadline%'

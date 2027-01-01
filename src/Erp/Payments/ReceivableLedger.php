@@ -20,6 +20,7 @@ use Doctrine\ORM\EntityManagerInterface;
  *   invoice      open = gross − credit notes correcting it − allocations
  *                (an invoice paid in advance is settled from the start)
  *   credit note  open = −gross − allocations (allocations are negative)
+ *   dunning notice with a fee  open = fee − allocations
  *
  * Recomputed from scratch each time instead of adding deltas, so a missed
  * event never leaves a wrong balance behind.
@@ -30,7 +31,13 @@ final class ReceivableLedger
 
     public function recompute(BusinessDocument $doc): void
     {
-        if ($doc->getStatus() !== BusinessDocumentStatus::Posted || !\in_array($doc->getType(), [T::Invoice, T::CreditNote], true)) {
+        if ($doc->getStatus() !== BusinessDocumentStatus::Posted || !\in_array($doc->getType(), [T::Invoice, T::CreditNote, T::DunningNotice], true)) {
+            $doc->settle(null, null);
+
+            return;
+        }
+        // A reminder without fee owes nothing of its own; the invoice carries the debt.
+        if ($doc->getType() === T::DunningNotice && $doc->getGrossMinor() === 0) {
             $doc->settle(null, null);
 
             return;
@@ -46,7 +53,7 @@ final class ReceivableLedger
             return;
         }
 
-        $open = $doc->getType() === T::Invoice ? $doc->getGrossMinor() : -$doc->getGrossMinor();
+        $open = $doc->getType() === T::CreditNote ? -$doc->getGrossMinor() : $doc->getGrossMinor();
         // The day of the last payment or credit — not the document date: a
         // payment booked after the fact may well lie before it.
         $last = null;

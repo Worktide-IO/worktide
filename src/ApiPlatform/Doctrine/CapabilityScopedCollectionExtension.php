@@ -11,6 +11,7 @@ use App\Entity\Enum\Capability;
 use App\Entity\BillingRun;
 use App\Entity\BankStatement;
 use App\Entity\BankTransaction;
+use App\Entity\DunningLevel;
 use App\Entity\Payment;
 use App\Entity\PaymentAllocation;
 use App\Entity\HourlyRate;
@@ -37,6 +38,7 @@ final class CapabilityScopedCollectionExtension implements QueryCollectionExtens
         Payment::class => Capability::PaymentManage,
         BankStatement::class => Capability::PaymentManage,
         BankTransaction::class => Capability::PaymentManage,
+        DunningLevel::class => Capability::PaymentManage,
         PaymentAllocation::class => Capability::PaymentManage,
     ];
 

@@ -168,3 +168,18 @@
 'This transaction is booked: delete its payment first.': 'Dieser Umsatz ist gebucht: Lösche zuerst seine Zahlung.'
 'Transactions of this statement are booked: delete their payments first.': 'Umsätze dieses Auszugs sind gebucht: Lösche zuerst ihre Zahlungen.'
 'The file is too large.': 'Die Datei ist zu groß.'
+
+# ERP E4c — dunning
+'This dunning level already exists.': 'Diese Mahnstufe gibt es bereits.'
+'A dunning notice belongs to an invoice.': 'Eine Mahnung gehört immer zu einer Rechnung.'
+'Invoice {{ number }} is paid: there is nothing to dun.': 'Rechnung {{ number }} ist bezahlt, es gibt nichts zu mahnen.'
+'Only posted invoices are dunned.': 'Gemahnt werden nur gebuchte Rechnungen.'
+'This dunning level does not exist.': 'Diese Mahnstufe gibt es nicht.'
+'Invoice {{ number }} has already reached this dunning level.': 'Rechnung {{ number }} hat diese Mahnstufe bereits erreicht.'
+'A dunning notice for {{ number }} is already drafted.': 'Für {{ number }} liegt bereits ein Mahnungsentwurf vor.'
+'There is no tax code for dunning fees in {{ country }}.': 'Für {{ country }} gibt es keinen Steuerschlüssel für Mahngebühren.'
+'Invoice {{ number }} has reached the last dunning level.': 'Rechnung {{ number }} hat die letzte Mahnstufe erreicht.'
+'Choose between 1 and {{ max }} invoices.': 'Wähle zwischen 1 und {{ max }} Rechnungen.'
+'Document not found.': 'Beleg nicht gefunden.'
+'The request body is not valid JSON.': 'Die Anfrage ist kein gültiges JSON.'
+'A dunning notice is created by the dunning run.': 'Mahnungen entstehen im Mahnlauf.'

@@ -207,6 +207,7 @@ final class BusinessDocumentPdf
             'paymentTermText' => $document->getPrepaidAt() !== null ? null : ($draft ? BusinessDocumentSnapshots::paymentTermText($document) : $document->getPaymentTermText()),
             'payment' => self::payment($document, $seller, $customer),
             'corrects' => $document->getCorrects(),
+            'dunning' => self::dunning($document, $fmt),
         ];
 
         return [
@@ -228,7 +229,8 @@ final class BusinessDocumentPdf
      */
     private static function payment(BusinessDocument $document, array $seller, array $customer): ?array
     {
-        if ($document->getType() !== BusinessDocumentType::Invoice) {
+        $dunning = $document->getType() === BusinessDocumentType::DunningNotice ? $document->getDunningSnapshot() : null;
+        if ($document->getType() !== BusinessDocumentType::Invoice && $dunning === null) {
             return null;
         }
         if ($document->getPrepaidAt() !== null) {
@@ -236,14 +238,19 @@ final class BusinessDocumentPdf
         }
         $iban = (string) ($seller['iban'] ?? '');
         $name = (string) ($seller['legalName'] ?? '');
-        $reference = (string) ($document->getNumber() ?? '');
+        // A dunning notice asks for everything still owed, under the invoice's number — that is what the bank match looks for.
+        $amount = $dunning !== null ? (int) $dunning['totalMinor'] : $document->getGrossMinor();
+        $reference = $dunning !== null ? (string) ($dunning['invoice']['number'] ?? '') : (string) ($document->getNumber() ?? '');
+        if ($amount <= 0) {
+            return null;
+        }
 
         if (SwissQrBill::appliesTo($iban, $document->getCurrency())) {
             $billing = $document->getBillingAddress() ?? [];
             $bill = SwissQrBill::build(
                 ['name' => $name, 'street' => $seller['addressLine1'] ?? null, 'postalCode' => $seller['zip'] ?? null, 'town' => $seller['city'] ?? null, 'country' => $seller['country'] ?? null],
                 $iban,
-                $document->getGrossMinor(),
+                $amount,
                 $document->getCurrency(),
                 [
                     'name' => (string) (($billing['recipient'] ?? null) ?? ($customer['name'] ?? '')),
@@ -261,7 +268,7 @@ final class BusinessDocumentPdf
             // No valid bill (e.g. incomplete address): fall through; a CH IBAN in EUR still gets the EPC code.
         }
 
-        $payload = EpcQrCode::payload($name, $iban, $seller['bic'] ?? null, $document->getGrossMinor(), $document->getCurrency(), $reference);
+        $payload = EpcQrCode::payload($name, $iban, $seller['bic'] ?? null, $amount, $document->getCurrency(), $reference);
         if ($payload === null) {
             return null;
         }
@@ -272,6 +279,34 @@ final class BusinessDocumentPdf
             'iban' => trim(chunk_split(strtoupper((string) preg_replace('/\s+/', '', $iban)), 4, ' ')),
             'bic' => $seller['bic'] ?? null,
             'reference' => $reference,
+        ];
+    }
+
+    /**
+     * The statement a dunning notice prints above its lines.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function dunning(BusinessDocument $document, \Closure $fmt): ?array
+    {
+        $s = $document->getType() === BusinessDocumentType::DunningNotice ? $document->getDunningSnapshot() : null;
+        if ($s === null) {
+            return null;
+        }
+        $date = static fn (?string $d): string => $d === null ? '' : (new \DateTimeImmutable($d))->format('d.m.Y');
+
+        return [
+            'levelName' => (string) $s['levelName'],
+            'invoice' => (string) ($s['invoice']['number'] ?? ''),
+            'invoiceDate' => $date($s['invoice']['documentDate'] ?? null),
+            'dueDate' => $date($s['invoice']['dueDate'] ?? null),
+            'gross' => $fmt((int) $s['invoice']['grossMinor']),
+            'paid' => (int) $s['invoice']['paidMinor'] > 0 ? $fmt((int) $s['invoice']['paidMinor']) : null,
+            'open' => $fmt((int) $s['invoice']['openMinor']),
+            'earlierFees' => (int) $s['earlierFeesMinor'] > 0 ? $fmt((int) $s['earlierFeesMinor']) : null,
+            'fee' => (int) $s['feeMinor'] > 0 ? $fmt((int) $s['feeMinor']) : null,
+            'total' => $fmt((int) $s['totalMinor']),
+            'deadline' => $date($s['deadline'] ?? null),
         ];
     }
 

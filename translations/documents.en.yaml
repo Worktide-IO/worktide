@@ -23,6 +23,7 @@ type:
   invoice: Invoice
   credit_note: Credit note
   cancellation: Cancellation invoice
+  dunning_notice: Payment reminder
 number:
   quote: Quote number
   order: Order number
@@ -30,6 +31,7 @@ number:
   invoice: Invoice number
   credit_note: Credit note number
   cancellation: Cancellation number
+  dunning_notice: Reminder number
 col:
   pos: Pos.
   description: Description
@@ -47,6 +49,7 @@ category:
   reverse_charge: Reverse charge
   intra_community: intra-Community supply
   export: export
+  out_of_scope: not taxable
 note:
   small_business_de: No VAT charged under § 19 UStG (small business).
   small_business_at: VAT exempt – small business under § 6 (1) 27 UStG.
@@ -96,3 +99,10 @@ billing:
   period: 'Period %from% – %to%'
   heading_time: Time and materials
   heading_subscriptions: Recurring services
+dunning:
+  invoice: 'Invoice %number% of %date%, due %due%'
+  paid: Already paid
+  open: Open invoice amount
+  earlier_fees: Fees from earlier reminders
+  fee: Reminder fee
+  total: 'Payable by %deadline%'

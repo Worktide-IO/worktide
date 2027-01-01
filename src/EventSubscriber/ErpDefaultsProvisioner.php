@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\EventSubscriber;
 
+use App\Entity\DunningLevel;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\Enum\WorkspaceModuleCode;
 use App\Entity\NumberRange;
@@ -11,6 +12,7 @@ use App\Entity\PaymentTerm;
 use App\Entity\TaxCode;
 use App\Entity\Workspace;
 use App\Entity\WorkspaceModule;
+use App\Erp\DunningLevelTemplates;
 use App\Erp\PaymentTermTemplates;
 use App\Erp\TaxCodeTemplates;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
@@ -20,8 +22,8 @@ use Doctrine\ORM\Events;
 
 /**
  * When a module goes on, creates what it cannot work without: number ranges
- * for its document types, payment terms (sales and purchasing) and — for
- * sales — the DE/AT/CH tax code templates.
+ * for its document types, payment terms (sales and purchasing), the DE/AT/CH
+ * tax code templates (sales, payments) and dunning levels (payments).
  *
  * Idempotent: only what is missing is created, so switching a module off and
  * on again keeps the workspace's own changes. Runs in the same flush as the
@@ -54,8 +56,12 @@ final class ErpDefaultsProvisioner
                     $this->ensureNumberRange($em, $workspace, $type);
                 }
             }
-            if ($module->getCode() === WorkspaceModuleCode::Sales) {
+            // Payments needs the "not taxable" code for dunning fees; an existing sales workspace gets it here.
+            if (\in_array($module->getCode(), [WorkspaceModuleCode::Sales, WorkspaceModuleCode::Payments], true)) {
                 $this->ensureTaxCodes($em, $workspace);
+            }
+            if ($module->getCode() === WorkspaceModuleCode::Payments) {
+                $this->ensureDunningLevels($em, $workspace);
             }
             if (\in_array($module->getCode(), [WorkspaceModuleCode::Sales, WorkspaceModuleCode::Purchasing], true)) {
                 $this->ensurePaymentTerms($em, $workspace);
@@ -82,6 +88,12 @@ final class ErpDefaultsProvisioner
             static fn (TaxCode $c) => $c->getCode(),
             $em->getRepository(TaxCode::class)->findBy(['workspace' => $workspace]),
         );
+        // Sales and payments may go on in the same flush.
+        foreach ($em->getUnitOfWork()->getScheduledEntityInsertions() as $pending) {
+            if ($pending instanceof TaxCode && $pending->getWorkspace() === $workspace) {
+                $existing[] = $pending->getCode();
+            }
+        }
         foreach (TaxCodeTemplates::all() as $position => $template) {
             if (\in_array($template['code'], $existing, true)) {
                 continue;
@@ -96,6 +108,24 @@ final class ErpDefaultsProvisioner
                 ->setPosition($position);
             $code->setWorkspace($workspace);
             $this->schedule($em, $code);
+        }
+    }
+
+    private function ensureDunningLevels(EntityManagerInterface $em, Workspace $workspace): void
+    {
+        if ($em->getRepository(DunningLevel::class)->findOneBy(['workspace' => $workspace]) !== null) {
+            return;
+        }
+        foreach (DunningLevelTemplates::all() as $t) {
+            $level = (new DunningLevel())
+                ->setLevel($t['level'])
+                ->setName($t['name'])
+                ->setDaysAfter($t['daysAfter'])
+                ->setFeeMinor($t['feeMinor'])
+                ->setPaymentDays($t['paymentDays'])
+                ->setIntroText($t['introText']);
+            $level->setWorkspace($workspace);
+            $this->schedule($em, $level);
         }
     }
 

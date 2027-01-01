@@ -7,7 +7,7 @@ namespace App\Entity\Enum;
 /**
  * What kind of tax treatment a tax code stands for. Drives the tax
  * determination (E1) and the e-invoice category codes (UNTDID 5305: S, Z, E,
- * AE, K, G). NEVER rename a case value.
+ * AE, K, G, O). NEVER rename a case value.
  */
 enum TaxCategory: string
 {
@@ -20,6 +20,8 @@ enum TaxCategory: string
     case ReverseCharge = 'reverse_charge';
     case IntraCommunity = 'intra_community';
     case Export = 'export';
+    /** Outside the scope of VAT: no supply at all, e.g. dunning fees (damages, not consideration). */
+    case OutOfScope = 'out_of_scope';
 
     /** UNTDID 5305 duty/tax category code, as ZUGFeRD/XRechnung expect it. */
     public function untdidCode(): string
@@ -31,6 +33,7 @@ enum TaxCategory: string
             self::ReverseCharge => 'AE',
             self::IntraCommunity => 'K',
             self::Export => 'G',
+            self::OutOfScope => 'O',
         };
     }
 

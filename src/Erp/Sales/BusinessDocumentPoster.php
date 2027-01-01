@@ -9,6 +9,7 @@ use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\User;
 use App\Erp\Billing\BilledTimeEntries;
+use App\Erp\Dunning\DunningState;
 use App\Erp\Payments\ReceivableLedger;
 use App\Erp\EInvoice\EInvoicePolicy;
 use App\Erp\NumberAllocator;
@@ -30,6 +31,7 @@ final class BusinessDocumentPoster
         private readonly EInvoicePolicy $einvoice,
         private readonly BilledTimeEntries $billedTime,
         private readonly ReceivableLedger $receivables,
+        private readonly DunningState $dunning,
     ) {}
 
     /** @throws DocumentRuleException */
@@ -43,6 +45,13 @@ final class BusinessDocumentPoster
             throw new DocumentRuleException('Fill in the company profile first (name, address, tax number) — it is printed on every document.');
         }
         $this->assertComplete($document, $seller);
+        if ($document->getType() === BusinessDocumentType::DunningNotice) {
+            // Payments since the draft lower what it demands; a paid invoice is not dunned at all.
+            // Before the transaction: a refusal inside it would close the entity manager.
+            $this->calculator->recalculate($document, $document->getLines());
+            $snapshot = $document->getDunningSnapshot() ?? [];
+            $this->dunning->refreshSnapshot($document, ['level' => (int) ($snapshot['level'] ?? 0), 'levelName' => (string) ($snapshot['levelName'] ?? '')]);
+        }
 
         $this->em->wrapInTransaction(function () use ($document, $seller, $by): void {
             $this->calculator->recalculate($document, $document->getLines());
@@ -68,6 +77,9 @@ final class BusinessDocumentPoster
                 $this->billedTime->markBilled($document);
             }
             $this->receivables->documentChanged($document);
+            if ($document->getType() === BusinessDocumentType::DunningNotice && $document->getSource() !== null) {
+                $this->dunning->recompute($document->getSource());
+            }
             $this->em->flush();
         });
     }
@@ -76,7 +88,8 @@ final class BusinessDocumentPoster
     private function assertComplete(BusinessDocument $document, CompanyProfile $seller): void
     {
         $items = array_filter($document->getLines()->toArray(), static fn ($l) => $l->isItem());
-        if ($items === []) {
+        // A reminder without fee has no lines: it demands the invoice's open amount.
+        if ($items === [] && $document->getType() !== BusinessDocumentType::DunningNotice) {
             throw new DocumentRuleException('The document has no item lines.');
         }
         foreach ($items as $line) {

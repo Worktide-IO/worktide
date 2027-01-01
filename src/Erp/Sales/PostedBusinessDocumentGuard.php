@@ -32,7 +32,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final class PostedBusinessDocumentGuard
 {
     /** Fields a posted document may still change (cancelling, bookkeeping columns). */
-    private const array MUTABLE_AFTER_POSTING = ['status', 'cancelledAt', 'sentAt', 'openMinor', 'settledOn', 'updatedAt', 'updatedByUser'];
+    private const array MUTABLE_AFTER_POSTING = ['status', 'cancelledAt', 'sentAt', 'openMinor', 'settledOn', 'dunnedLevel', 'dunnedOn', 'updatedAt', 'updatedByUser'];
 
     /** Set once after posting (the archived PDF and e-invoice), never replaced. */
     private const array WRITE_ONCE_AFTER_POSTING = ['pdfPath', 'pdfChecksum', 'einvoicePath', 'einvoiceChecksum'];

@@ -80,10 +80,26 @@
     </div>
   </div>
 
-  <h1>{{ ('type.' ~ type)|trans }} {{ doc.number }}</h1>
+  <h1>{{ dunning ? dunning.levelName : ('type.' ~ type)|trans }} {{ doc.number }}</h1>
   {% if corrects %}<p>{{ 'corrects'|trans({'%type%': ('type.' ~ corrects.type.value)|trans, '%number%': corrects.number, '%date%': corrects.documentDate|date('d.m.Y')}) }}</p>{% endif %}
   {% if doc.subject %}<div class="subject">{{ doc.subject }}</div>{% endif %}
   {% if doc.introText %}<div class="text">{{ doc.introText }}</div>{% endif %}
+
+  {% if dunning %}
+    <table class="totals dunning">
+      <tr><td>{{ 'dunning.invoice'|trans({'%number%': dunning.invoice, '%date%': dunning.invoiceDate, '%due%': dunning.dueDate}) }}</td><td class="num">{{ dunning.gross }}</td></tr>
+      {# Only after a part payment: otherwise "open" would repeat the invoice amount. #}
+      {% if dunning.paid %}
+        <tr><td>{{ 'dunning.paid'|trans }}</td><td class="num">− {{ dunning.paid }}</td></tr>
+        <tr><td>{{ 'dunning.open'|trans }}</td><td class="num">{{ dunning.open }}</td></tr>
+      {% endif %}
+      {% if dunning.earlierFees %}<tr><td>{{ 'dunning.earlier_fees'|trans }}</td><td class="num">{{ dunning.earlierFees }}</td></tr>{% endif %}
+      {% if dunning.fee %}<tr><td>{{ 'dunning.fee'|trans }}</td><td class="num">{{ dunning.fee }}</td></tr>{% endif %}
+      <tr class="gross"><td>{{ 'dunning.total'|trans({'%deadline%': dunning.deadline}) }}</td><td class="num">{{ dunning.total }}</td></tr>
+    </table>
+  {% endif %}
+
+  {% if not dunning %}
 
   <table class="lines">
     <thead>
@@ -124,7 +140,9 @@
     </tbody>
   </table>
 
-  {% if showPrices %}
+  {% endif %}
+
+  {% if showPrices and not dunning %}
     <table class="totals">
       <tr><td>{{ 'net_total'|trans }}</td><td class="num">{{ net }}</td></tr>
       {% for b in breakdown %}
@@ -147,7 +165,7 @@
           <tr><td>{{ 'pay.recipient'|trans }}</td><td>{{ payment.name }}</td></tr>
           <tr><td>IBAN</td><td>{{ payment.iban }}</td></tr>
           {% if payment.bic %}<tr><td>BIC</td><td>{{ payment.bic }}</td></tr>{% endif %}
-          <tr><td>{{ 'pay.amount'|trans }}</td><td>{{ gross }}</td></tr>
+          <tr><td>{{ 'pay.amount'|trans }}</td><td>{{ dunning ? dunning.total : gross }}</td></tr>
           <tr><td>{{ 'pay.reference'|trans }}</td><td>{{ payment.reference }}</td></tr>
         </table>
       </div>

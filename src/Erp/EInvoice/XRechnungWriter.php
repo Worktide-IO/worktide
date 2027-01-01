@@ -204,6 +204,7 @@ final class XRechnungWriter
             TaxCategory::ReverseCharge => ['Steuerschuldnerschaft des Leistungsempfängers', 'VATEX-EU-AE'],
             TaxCategory::IntraCommunity => ['Steuerfreie innergemeinschaftliche Lieferung', 'VATEX-EU-IC'],
             TaxCategory::Export => ['Steuerfreie Ausfuhrlieferung', 'VATEX-EU-G'],
+            TaxCategory::OutOfScope => ['Nicht steuerbar', 'VATEX-EU-O'],
             default => [null, null],
         };
     }

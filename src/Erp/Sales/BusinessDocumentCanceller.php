@@ -11,6 +11,7 @@ use App\Entity\Enum\BusinessDocumentType as T;
 use App\Entity\User;
 use App\Entity\PaymentAllocation;
 use App\Erp\Billing\BilledTimeEntries;
+use App\Erp\Dunning\DunningState;
 use App\Erp\Payments\ReceivableLedger;
 use Brick\Math\BigDecimal;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,8 +22,10 @@ use Doctrine\ORM\EntityManagerInterface;
  *  - Invoice or credit note: a cancellation document is posted that mirrors
  *    it with negated quantities and points at it (`corrects`); the original
  *    becomes "cancelled". Its number stays used — no gaps.
- *  - Quote, order, delivery note: marked cancelled; refused while a posted,
- *    not cancelled follow-up (e.g. the invoice of an order) exists.
+ *  - Quote, order, delivery note, dunning notice: marked cancelled; refused
+ *    while a posted, not cancelled follow-up (e.g. the invoice of an order)
+ *    exists. A cancelled dunning notice owes no fee and lowers the invoice's
+ *    dunning level again.
  *
  * All in one transaction: either both documents change or none.
  */
@@ -34,6 +37,7 @@ final class BusinessDocumentCanceller
         private readonly BusinessDocumentPoster $poster,
         private readonly BilledTimeEntries $billedTime,
         private readonly ReceivableLedger $receivables,
+        private readonly DunningState $dunning,
     ) {}
 
     /**
@@ -52,7 +56,7 @@ final class BusinessDocumentCanceller
             throw new DocumentRuleException('A cancellation cannot be cancelled; post a new invoice instead.', conflict: true);
         }
 
-        if (\in_array($document->getType(), [T::Invoice, T::CreditNote], true)
+        if (\in_array($document->getType(), [T::Invoice, T::CreditNote, T::DunningNotice], true)
             && (int) $this->em->createQuery('SELECT COUNT(a.id) FROM ' . PaymentAllocation::class . ' a WHERE a.document = :doc')
                 ->setParameter('doc', $document)->getSingleScalarResult() > 0) {
             throw new DocumentRuleException('Payments are allocated to this document: remove them first.', conflict: true);
@@ -68,6 +72,12 @@ final class BusinessDocumentCanceller
             $this->em->wrapInTransaction(function () use ($document): void {
                 $document->markCancelled(new \DateTimeImmutable());
                 $this->em->flush();
+                if ($document->getType() === T::DunningNotice && $document->getSource() !== null) {
+                    // Its fee is no longer owed, and the invoice drops back to the level before.
+                    $this->receivables->recompute($document);
+                    $this->dunning->recompute($document->getSource());
+                    $this->em->flush();
+                }
             });
 
             return null;
