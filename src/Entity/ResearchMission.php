@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use App\ApiPlatform\Filter\UuidExactFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ResearchMissionStatus;
 use App\Entity\Enum\ResearchObjective;
 use App\Entity\Trait\AuditableTrait;
@@ -41,7 +41,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'ResearchMission',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'id' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'objective' => new QueryParameter(filter: new ExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'updatedAt', 'status']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -49,9 +59,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(UuidExactFilter::class, properties: ['id'])]
-#[ApiFilter(SearchFilter::class, properties: ['workspace' => 'exact', 'status' => 'exact', 'objective' => 'exact', 'tags.id' => 'exact'])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'updatedAt', 'status'])]
 class ResearchMission implements TaggableInterface
 {
     use EntityIdTrait;

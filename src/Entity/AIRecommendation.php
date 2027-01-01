@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BackedEnumFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
-use App\ApiPlatform\Filter\UuidExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\RecommendationKind;
 use App\Entity\Enum\RecommendationStatus;
 use App\Entity\Enum\RecommendationTarget;
@@ -47,18 +46,25 @@ use Symfony\Component\Uid\Uuid;
     // dedicated accept/reject controllers. WorkspaceScopeExtension auto-scopes
     // both queries to the caller's workspaces (no per-object voter needed).
     operations: [
-        new GetCollection(uriTemplate: '/ai_recommendations{._format}', security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            uriTemplate: '/ai_recommendations{._format}',
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'target' => new QueryParameter(filter: new ExactFilter()),
+                'kind' => new QueryParameter(filter: new ExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'targetId' => new QueryParameter(filter: new UuidExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt']),
+            ],
+        ),
         new Get(uriTemplate: '/ai_recommendations/{id}{._format}', security: "is_granted('ROLE_USER')"),
     ],
     mercure: true,
 )]
-// SearchFilter can't match the native-enum columns nor the binary uuid column,
-// so use the dedicated filters: BackedEnumFilter for target/kind/status,
-// UuidBinaryFilter for targetId. workspace (a relation IRI) stays on SearchFilter.
-#[ApiFilter(SearchFilter::class, properties: ['workspace' => 'exact'])]
-#[ApiFilter(BackedEnumFilter::class, properties: ['target', 'kind', 'status'])]
-#[ApiFilter(UuidExactFilter::class, properties: ['targetId'])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt'])]
+// Collection filters are the `parameters` of GetCollection above. `target`, `kind` and
+// `status` are native-enum columns (ExactFilter matches the backed value); `targetId` is
+// a binary uuid column and `workspace` a relation, both via UuidExactFilter (IRI or uuid).
 class AIRecommendation
 {
     use EntityIdTrait;

@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProjectHealth;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -51,7 +52,16 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'ProjectStatusUpdate',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'project' => new QueryParameter(filter: new UuidExactFilter()),
+                'health' => new QueryParameter(filter: new ExactFilter()),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt', 'health']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object)"),
@@ -59,13 +69,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'project' => 'exact',
-    'health' => 'exact',
-])]
-#[ApiFilter(DateFilter::class, properties: ['createdAt'])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt', 'health'])]
 class ProjectStatusUpdate
 {
     use EntityIdTrait;

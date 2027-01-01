@@ -4,24 +4,26 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\TaskPriority;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
+use App\Entity\Trait\TranslatableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\TaskTemplateRepository;
 use Doctrine\ORM\Mapping as ORM;
-use App\Entity\Trait\TranslatableTrait;
 
 /**
  * Template for a Task — lives inside a TaskBundle. When the bundle is
@@ -40,20 +42,22 @@ use App\Entity\Trait\TranslatableTrait;
 #[ApiResource(
     shortName: 'TaskTemplate',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'bundle' => new QueryParameter(filter: new UuidExactFilter()),
+                'title' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'priority' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'title', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getBundle().getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getBundle().getWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getBundle().getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'bundle' => 'exact',
-    'title' => 'partial',
-    'priority' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'title', 'createdAt'])]
 class TaskTemplate implements TranslatableInterface
 {
     use TranslatableTrait;

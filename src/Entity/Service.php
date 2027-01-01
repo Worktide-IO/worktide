@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -51,7 +52,19 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'Service',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'id' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'category' => new QueryParameter(filter: new ExactFilter()),
+                'active' => new QueryParameter(filter: new ExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt']),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent']),
+                'parent' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -59,16 +72,6 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
     mercure: true,
 )]
-#[ApiFilter(UuidExactFilter::class, properties: ['id'])]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'category' => 'exact',
-    'active' => 'exact',
-    'name' => 'partial',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'position', 'createdAt'])]
-#[ApiFilter(ExistsFilter::class, properties: ['parent'])]
-#[ApiFilter(SearchFilter::class, properties: ['parent' => 'exact'])]
 class Service
 {
     use EntityIdTrait;
@@ -95,7 +98,7 @@ class Service
 
     /** @var Collection<int, Service> */
     #[ORM\OneToMany(mappedBy: 'parent', targetEntity: self::class)]
-    #[ORM\OrderBy(['position' => 'ASC', 'name' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending, 'name' => \SortDirection::Ascending])]
     private Collection $children;
 
     /** Sort order among siblings. */
@@ -113,7 +116,7 @@ class Service
 
     /** @var Collection<int, ServiceVersion> */
     #[ORM\OneToMany(mappedBy: 'service', targetEntity: ServiceVersion::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['versionNo' => 'DESC'])]
+    #[ORM\OrderBy(['versionNo' => \SortDirection::Descending])]
     private Collection $versions;
 
     public function __construct()

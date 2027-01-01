@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ConflictPolicy;
 use App\Entity\Enum\SyncMode;
 use App\Entity\Trait\AuditableTrait;
@@ -59,21 +60,22 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'EntitySync',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'channel' => new QueryParameter(filter: new UuidExactFilter()),
+                'entityType' => new QueryParameter(filter: new ExactFilter()),
+                'entityId' => new QueryParameter(filter: new UuidExactFilter()),
+                'externalId' => new QueryParameter(filter: new ExactFilter()),
+                'syncMode' => new QueryParameter(filter: new ExactFilter()),
+            ],
+        ),
         new Get(),
         new Patch(),
         new Delete(),
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'channel' => 'exact',
-    'entityType' => 'exact',
-    'entityId' => 'exact',
-    'externalId' => 'exact',
-    'syncMode' => 'exact',
-])]
 class EntitySync
 {
     use EntityIdTrait;

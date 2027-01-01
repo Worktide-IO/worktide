@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\InvitationStatus;
 use App\Entity\Enum\WorkspaceMemberRole;
 use App\Entity\Trait\AuditableTrait;
@@ -51,17 +53,19 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'WorkspaceInvitation',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'email' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Delete(security: "is_granted('MANAGE', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'email' => 'partial',
-    'status' => 'exact',
-])]
 class WorkspaceInvitation
 {
     use EntityIdTrait;

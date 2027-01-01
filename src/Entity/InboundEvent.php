@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\InboundEventState;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -60,21 +61,23 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'InboundEvent',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'channel' => new QueryParameter(filter: new UuidExactFilter()),
+                'conversation' => new QueryParameter(filter: new UuidExactFilter()),
+                'state' => new QueryParameter(filter: new ExactFilter()),
+                'externalId' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['receivedAt', 'createdAt']),
+                'receivedAt' => new QueryParameter(filter: new DateFilter()),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+            ],
+        ),
         new Get(),
         new Patch(),
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'channel' => 'exact',
-    'conversation' => 'exact',
-    'state' => 'exact',
-    'externalId' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['receivedAt', 'createdAt'])]
-#[ApiFilter(DateFilter::class, properties: ['receivedAt', 'createdAt'])]
 class InboundEvent
 {
     use EntityIdTrait;

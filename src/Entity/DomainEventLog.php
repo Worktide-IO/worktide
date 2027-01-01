@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\EntityIdTrait;
 use App\Repository\DomainEventLogRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -32,19 +34,21 @@ use Symfony\Component\Uid\Uuid;
         // Read-only audit log. Scoped to the caller's workspaces by
         // WorkspaceScopeExtension (via .workspace) so it can't leak other
         // tenants' event stream / payloads.
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'aggregateType' => new QueryParameter(filter: new ExactFilter()),
+                'aggregateId' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'actor' => new QueryParameter(filter: new UuidExactFilter()),
+                'occurredAt' => new QueryParameter(filter: new DateFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['occurredAt']),
+            ],
+        ),
         new Get(security: "is_granted('ROLE_USER')"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'name' => 'partial',
-    'aggregateType' => 'exact',
-    'aggregateId' => 'exact',
-    'workspace' => 'exact',
-    'actor' => 'exact',
-])]
-#[ApiFilter(DateFilter::class, properties: ['occurredAt'])]
-#[ApiFilter(OrderFilter::class, properties: ['occurredAt'])]
 class DomainEventLog
 {
     use EntityIdTrait;
