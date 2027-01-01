@@ -350,6 +350,14 @@ Eine große Welle hat mehrere zuvor als „offen"/„geplant" geführte Blöcke 
 
 ---
 
+## Phase H — ERP: Belege, Lager, Einkauf, Marktplätze
+
+**Ziel:** kaufmännischer Kern als zuschaltbare Module pro Workspace — Verkaufsbelege mit GoBD-Schutz, E-Rechnung, Zahlungen und Mahnwesen, Dienstleistungs-Abrechnung, Lager mit Bestandsbuchungen, Einkauf und Marktplatz-Anbindungen (Kaufland, Amazon, eBay, OTTO, Shopware, ws_commerce) als eigene Pakete auf der vorhandenen Adapter-Schicht. Eigene FiBu, Lohn und Kasse bleiben draußen (Übergabe an DATEV/Lexoffice).
+
+Plan mit Architektur, Phasen E0–E9 und offenen Entscheidungen: [docs/erp-plan.md](docs/erp-plan.md).
+
+---
+
 ## Kritische Entscheidungspunkte
 
 - **Vor Phase B**: Will Worktide explizit gegen Jira konkurrieren oder reicht Tracker-Light? Im Light-Fall: Trackers + Versions reichen, Workflow-per-Tracker streichen.
