@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\ExternalReferenceTrait;
@@ -27,6 +28,8 @@ use App\Repository\ProjectRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 #[ORM\Entity(repositoryClass: ProjectRepository::class)]
 #[ORM\Table(name: 'projects')]
@@ -37,7 +40,35 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'Project',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'key' => new QueryParameter(filter: new ExactFilter()),
+                'number' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'description' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new UuidExactFilter()),
+                'projectType' => new QueryParameter(filter: new UuidExactFilter()),
+                'owner' => new QueryParameter(filter: new UuidExactFilter()),
+                'tags' => new QueryParameter(filter: new UuidExactFilter()),
+                'customer' => new QueryParameter(filter: new UuidExactFilter()),
+                'members.user' => new QueryParameter(filter: new UuidExactFilter(), property: 'members.user'),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isPrivate' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isRetainer' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isMultiAssignmentAllowed' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isBillableByDefault' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isExternal' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isProjectKeyVisible' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'startsOn' => new QueryParameter(filter: new DateFilter()),
+                'dueOn' => new QueryParameter(filter: new DateFilter()),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+                'updatedAt' => new QueryParameter(filter: new DateFilter()),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['deletedAt', 'owner', 'dueOn', 'customer']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'key', 'number', 'createdAt', 'updatedAt', 'dueOn', 'startsOn']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object)"),
@@ -45,23 +76,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'name' => 'partial',
-    'key' => 'exact',
-    'number' => 'partial',
-    'description' => 'partial',
-    'workspace' => 'exact',
-    'status' => 'exact',
-    'projectType' => 'exact',
-    'owner' => 'exact',
-    'tags' => 'exact',
-    'customer' => 'exact',
-    'members.user' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isArchived', 'isPrivate', 'isRetainer', 'isMultiAssignmentAllowed', 'isBillableByDefault', 'isExternal', 'isProjectKeyVisible'])]
-#[ApiFilter(DateFilter::class, properties: ['startsOn', 'dueOn', 'createdAt', 'updatedAt'])]
-#[ApiFilter(ExistsFilter::class, properties: ['deletedAt', 'owner', 'dueOn', 'customer'])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'key', 'number', 'createdAt', 'updatedAt', 'dueOn', 'startsOn'])]
 class Project
 {
     use EntityIdTrait;

@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\NewsletterFrequency;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\SoftDeletableTrait;
@@ -25,6 +26,8 @@ use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\NewsletterRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -52,7 +55,21 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'Newsletter',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'parent' => new QueryParameter(filter: new UuidExactFilter()),
+                'title' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'slug' => new QueryParameter(filter: new ExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isSubscribable' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isMandatory' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent', 'deletedAt']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'title', 'updatedAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(securityPostDenormalize: "is_granted('EDIT', object.getWorkspace())"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -60,16 +77,6 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'parent' => 'exact',
-    'title' => 'partial',
-    'slug' => 'exact',
-    'tags.id' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isArchived', 'isSubscribable', 'isMandatory'])]
-#[ApiFilter(ExistsFilter::class, properties: ['parent', 'deletedAt'])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'title', 'updatedAt'])]
 class Newsletter implements TranslatableInterface, TaggableInterface
 {
     use EntityIdTrait;

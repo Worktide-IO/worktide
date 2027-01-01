@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ConversationStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -56,7 +58,21 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'Conversation',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'channel' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'customer' => new QueryParameter(filter: new UuidExactFilter()),
+                'assignee' => new QueryParameter(filter: new UuidExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'subject' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['lastEventAt', 'createdAt', 'subject']),
+                'lastEventAt' => new QueryParameter(filter: new DateFilter()),
+                'createdAt' => new QueryParameter(filter: new DateFilter()),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['mutedAt']),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
@@ -66,21 +82,9 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'channel' => 'exact',
-    'status' => 'exact',
-    'customer' => 'exact',
-    'assignee' => 'exact',
-    'tags.id' => 'exact',
-    'subject' => 'partial',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['lastEventAt', 'createdAt', 'subject'])]
-#[ApiFilter(DateFilter::class, properties: ['lastEventAt', 'createdAt'])]
 // Muted conversations (auto-suppressed noise like 2FA codes) stay fully stored
 // and searchable; the SPA excludes them from the default inbox with
 // `exists[mutedAt]=false` and surfaces them in the "Ignoriert" view with `true`.
-#[ApiFilter(ExistsFilter::class, properties: ['mutedAt'])]
 class Conversation implements TaggableInterface
 {
     use EntityIdTrait;

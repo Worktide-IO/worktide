@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProductFeatureKind;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -37,20 +38,22 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'ProductFeature',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'version' => new QueryParameter(filter: new UuidExactFilter()),
+                'version.product' => new QueryParameter(filter: new UuidExactFilter(), property: 'version.product'),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'kind' => new QueryParameter(filter: new ExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'name']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'version' => 'exact',
-    'version.product' => 'exact',
-    'workspace' => 'exact',
-    'kind' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'name'])]
 class ProductFeature implements TranslatableInterface
 {
     use EntityIdTrait;

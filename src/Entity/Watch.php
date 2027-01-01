@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\WatchableTarget;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -50,18 +51,20 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'Watch',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'target' => new QueryParameter(filter: new ExactFilter()),
+                'targetId' => new QueryParameter(filter: new UuidExactFilter()),
+                'user' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('ROLE_USER')"),
         new Delete(security: "is_granted('ROLE_USER') and object.getUser() == user"),
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'target' => 'exact',
-    'targetId' => 'exact',
-    'user' => 'exact',
-])]
 class Watch
 {
     use EntityIdTrait;

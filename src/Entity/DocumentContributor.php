@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\DocumentAccess;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -38,7 +39,14 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'DocumentContributor',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'document' => new QueryParameter(filter: new UuidExactFilter()),
+                'user' => new QueryParameter(filter: new UuidExactFilter()),
+                'access' => new QueryParameter(filter: new ExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getDocument())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('MANAGE', object.getDocument())"),
@@ -46,7 +54,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: ['document' => 'exact', 'user' => 'exact', 'access' => 'exact'])]
 class DocumentContributor
 {
     use EntityIdTrait;

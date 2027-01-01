@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\Capability;
 use App\Entity\Enum\WorkspaceMemberRole;
 use App\Entity\Trait\AuditableTrait;
@@ -22,6 +22,8 @@ use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\RolePermissionOverrideRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -50,7 +52,15 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'RolePermissionOverride',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'role' => new QueryParameter(filter: new ExactFilter()),
+                'capability' => new QueryParameter(filter: new ExactFilter()),
+                'isGranted' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         // securityPostDenormalize (not security) so the check runs AFTER the
         // `workspace` field is populated — otherwise object.getWorkspace() is
@@ -60,12 +70,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Delete(security: "is_granted('MANAGE', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'role' => 'exact',
-    'capability' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isGranted'])]
 class RolePermissionOverride
 {
     use EntityIdTrait;

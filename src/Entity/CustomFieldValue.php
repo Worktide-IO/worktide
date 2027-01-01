@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\CustomFieldTarget;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -41,19 +42,20 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'CustomFieldValue',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'definition' => new QueryParameter(filter: new UuidExactFilter()),
+                'target' => new QueryParameter(filter: new ExactFilter()),
+                'targetId' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
         new Delete(),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'definition' => 'exact',
-    'target' => 'exact',
-    'targetId' => 'exact',
-])]
 class CustomFieldValue
 {
     use EntityIdTrait;
