@@ -19,6 +19,8 @@ use App\Entity\Trait\TimestampableTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\LeadActivityRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Append-only event in a {@see Lead}'s acquisition history: stage changes,
@@ -43,7 +45,10 @@ use Doctrine\ORM\Mapping as ORM;
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
-        new Post(security: "is_granted('ROLE_USER')"),
+        new Post(
+            security: "is_granted('ROLE_USER')",
+            securityPostDenormalize: "is_granted('EDIT', object.getLead())",
+        ),
     ],
     mercure: true,
 )]
@@ -56,6 +61,11 @@ class LeadActivity
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Lead $lead;
+
+    /** The person this touchpoint was with, if any. Must belong to {@see $lead}. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?LeadContact $contact = null;
 
     #[ORM\Column(length: 16, enumType: LeadActivityType::class)]
     private LeadActivityType $type = LeadActivityType::Note;
@@ -77,6 +87,18 @@ class LeadActivity
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $outcome = null;
+
+    /** A contact from another lead would cross accounts — and possibly workspaces. */
+    #[Assert\Callback]
+    public function validateContactBelongsToLead(ExecutionContextInterface $context): void
+    {
+        if ($this->contact !== null && $this->contact->getLead() !== $this->lead) {
+            $context->buildViolation('The contact belongs to another lead.')->atPath('contact')->addViolation();
+        }
+    }
+
+    public function getContact(): ?LeadContact { return $this->contact; }
+    public function setContact(?LeadContact $contact): self { $this->contact = $contact; return $this; }
 
     public function __construct()
     {

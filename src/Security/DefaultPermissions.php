@@ -53,6 +53,7 @@ final class DefaultPermissions
                 Capability::IncomingInvoiceCapture,
                 Capability::InventoryBook,
                 Capability::PurchasingCreate,
+                Capability::LeadUpdate,
                 Capability::FileUpload,
                 Capability::CommentCreate,
                 Capability::DocumentCreate,
