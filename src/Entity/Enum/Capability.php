@@ -61,4 +61,7 @@ enum Capability: string
     case AutomationManage = 'automation.manage';
     case WebhookManage = 'webhook.manage';
     case ReportsView = 'reports.view';
+
+    // --- Trash -----------------------------------------------------------
+    case TrashRestore = 'trash.restore';  // list and restore soft-deleted records of the workspace
 }
