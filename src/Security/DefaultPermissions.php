@@ -50,6 +50,7 @@ final class DefaultPermissions
                 Capability::TimeEntryDeleteOwn,
                 Capability::CatalogManage,
                 Capability::SalesDocumentCreate,
+                Capability::IncomingInvoiceCapture,
                 Capability::InventoryBook,
                 Capability::PurchasingCreate,
                 Capability::FileUpload,

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f5396f344e535e6a11f42f29df30e8a5",
+    "content-hash": "ceec05f65c23f3be7ae2942af05ff6f6",
     "packages": [
         {
             "name": "anthropic-ai/sdk",
@@ -3899,6 +3899,81 @@
             ],
             "time": "2026-12-26T11:17:18+00:00",
             "published-time": "2026-12-26T11:23:11+00:00"
+        },
+        {
+            "name": "horstoeko/zugferdublbridge",
+            "version": "v1.0.23",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/horstoeko/zugferdublbridge.git",
+                "reference": "56c7a803c0b4ab5be9f80d2baf007ff5aa8be10e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/horstoeko/zugferdublbridge/zipball/56c7a803c0b4ab5be9f80d2baf007ff5aa8be10e",
+                "reference": "56c7a803c0b4ab5be9f80d2baf007ff5aa8be10e",
+                "shasum": ""
+            },
+            "require": {
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "php": ">=7.3"
+            },
+            "require-dev": {
+                "ext-json": "*",
+                "ext-simplexml": "*",
+                "friendsofphp/php-cs-fixer": "^3",
+                "horstoeko/stringmanagement": "^1",
+                "nette/php-generator": "*",
+                "php-parallel-lint/php-parallel-lint": "^1.4",
+                "phpdocumentor/reflection-docblock": "^6",
+                "phpstan/phpstan": "^1|^2.1",
+                "phpstan/phpstan-deprecation-rules": "^1|^2",
+                "phpstan/phpstan-strict-rules": "^1|^2",
+                "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5 || ^12.5 || ^13.0",
+                "rector/rector": "^2"
+            },
+            "type": "package",
+            "autoload": {
+                "psr-4": {
+                    "horstoeko\\zugferdublbridge\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Daniel Erling",
+                    "email": "daniel@erling.com.de",
+                    "role": "lead"
+                }
+            ],
+            "description": "Convert Factur-X/ZUGFeRD (CII-Syntax) to PEPPOL (UBL-Syntax) and visa versa",
+            "homepage": "https://github.com/horstoeko/zugferdublbridge",
+            "keywords": [
+                "ZUGFeRD",
+                "cii",
+                "convert",
+                "electronic",
+                "factur-x",
+                "invoice",
+                "ubl",
+                "xrechnung"
+            ],
+            "support": {
+                "issues": "https://github.com/horstoeko/zugferdublbridge/issues",
+                "source": "https://github.com/horstoeko/zugferdublbridge/tree/v1.0.23"
+            },
+            "funding": [
+                {
+                    "url": "https://paypal.me/horstoeko",
+                    "type": "custom"
+                }
+            ],
+            "time": "2026-12-24T12:40:11+00:00",
+            "published-time": "2026-12-24T12:42:34+00:00"
         },
         {
             "name": "illuminate/collections",

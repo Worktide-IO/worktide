@@ -56,6 +56,8 @@ enum Capability: string
     case SalesDocumentCreate = 'sales_document.create';     // quotes, orders, invoices as drafts
     case SalesDocumentPost = 'sales_document.post';         // finalise (book) and send — immutable afterwards (GoBD)
     case SalesDocumentCancel = 'sales_document.cancel';     // cancellation invoices, credit notes
+    case IncomingInvoiceCapture = 'incoming_invoice.capture'; // see and import incoming e-invoices, assign the supplier
+    case IncomingInvoiceApprove = 'incoming_invoice.approve'; // release or reject them (four-eyes with capture)
     case PaymentManage = 'payment.manage';                  // incoming payments, bank import, dunning
     case AccountingExport = 'accounting.export';            // DATEV / Lexoffice hand-over
     case InventoryBook = 'inventory.book';                  // goods receipt, delivery, transfer
