@@ -124,7 +124,7 @@ class Product implements TranslatableInterface, TaggableInterface
     /** @var Collection<int, Product> */
     #[ApiProperty]
     #[ORM\OneToMany(mappedBy: 'parent', targetEntity: self::class)]
-    #[ORM\OrderBy(['position' => 'ASC', 'name' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending, 'name' => \SortDirection::Ascending])]
     private Collection $children;
 
     /** Sort order among siblings. */
@@ -205,7 +205,7 @@ class Product implements TranslatableInterface, TaggableInterface
 
     /** @var Collection<int, ProductVersion> */
     #[ORM\OneToMany(mappedBy: 'product', targetEntity: ProductVersion::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['releaseDate' => 'DESC'])]
+    #[ORM\OrderBy(['releaseDate' => \SortDirection::Descending])]
     private Collection $versions;
 
     public function __construct()

@@ -101,7 +101,7 @@ class CustomFieldDefinition implements TranslatableInterface
 
     /** @var Collection<int, CustomFieldOption> */
     #[ORM\OneToMany(targetEntity: CustomFieldOption::class, mappedBy: 'definition', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $optionDefinitions;
 
     public function __construct()

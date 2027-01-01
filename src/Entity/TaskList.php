@@ -86,7 +86,7 @@ class TaskList
 
     /** @var Collection<int, TaskListEntry> */
     #[ORM\OneToMany(targetEntity: TaskListEntry::class, mappedBy: 'list', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $entries;
 
     public function __construct()

@@ -139,7 +139,7 @@ class File implements TaggableInterface
 
     /** @var Collection<int, FileVersion> */
     #[ORM\OneToMany(targetEntity: FileVersion::class, mappedBy: 'file', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['versionNumber' => 'DESC'])]
+    #[ORM\OrderBy(['versionNumber' => \SortDirection::Descending])]
     private Collection $versions;
 
     public function __construct()

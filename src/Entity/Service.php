@@ -95,7 +95,7 @@ class Service
 
     /** @var Collection<int, Service> */
     #[ORM\OneToMany(mappedBy: 'parent', targetEntity: self::class)]
-    #[ORM\OrderBy(['position' => 'ASC', 'name' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending, 'name' => \SortDirection::Ascending])]
     private Collection $children;
 
     /** Sort order among siblings. */
@@ -113,7 +113,7 @@ class Service
 
     /** @var Collection<int, ServiceVersion> */
     #[ORM\OneToMany(mappedBy: 'service', targetEntity: ServiceVersion::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['versionNo' => 'DESC'])]
+    #[ORM\OrderBy(['versionNo' => \SortDirection::Descending])]
     private Collection $versions;
 
     public function __construct()

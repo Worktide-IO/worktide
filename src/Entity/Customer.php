@@ -210,7 +210,7 @@ class Customer
      * Orthogonal to the workspace-wide `settings.portal.enabled` toggle, which
      * gates the /v1/portal/* endpoints themselves (see {@see \App\Service\Portal\PortalAccessResolver}).
      */
-    #[ORM\Column]
+    #[ORM\Column(options: ['default' => false])]
     private bool $portalEnabled = false;
 
     public function isPortalEnabled(): bool { return $this->portalEnabled; }

@@ -276,7 +276,7 @@ class Task
 
     /** @var Collection<int, ChecklistItem> */
     #[ORM\OneToMany(targetEntity: ChecklistItem::class, mappedBy: 'task', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $checklistItems;
 
     public function __construct()
