@@ -44,7 +44,7 @@ final class ProductAttributesTest extends WebTestCase
     public function testAdminCreatesAttributeMemberCannotButCanRead(): void
     {
         $ctx = $this->seed();
-        $payload = ['code' => 'colour', 'name' => 'Farbe', 'inputType' => 'select', 'nameTranslations' => ['en' => 'Colour']];
+        $payload = ['code' => 'colour', 'name' => 'Farbe', 'inputType' => 'select', 'nameTranslations' => ['en' => 'Colour'], 'isFilterable' => true, 'isVariantAxis' => true];
 
         $this->postJson($ctx['member'], '/v1/product_attributes', $ctx['ws'], $payload);
         self::assertSame(403, $this->responseStatus(), $this->rawBody());
@@ -52,6 +52,10 @@ final class ProductAttributesTest extends WebTestCase
         $this->postJson($ctx['admin'], '/v1/product_attributes', $ctx['ws'], $payload);
         self::assertSame(201, $this->responseStatus(), $this->rawBody());
         self::assertSame(['en' => 'Colour'], $this->jsonBody()['nameTranslations']);
+        // The flags keep their is-prefix in JSON (the SPA reads isFilterable, not filterable).
+        self::assertTrue($this->jsonBody()['isFilterable'] ?? null, $this->rawBody());
+        self::assertTrue($this->jsonBody()['isVariantAxis'] ?? null);
+        self::assertFalse($this->jsonBody()['isArchived'] ?? null);
 
         $this->apiGet('/v1/product_attributes', $this->jwt($ctx['member']), $this->wsId($ctx['ws']));
         self::assertSame(200, $this->responseStatus());
