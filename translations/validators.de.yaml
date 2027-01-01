@@ -35,3 +35,24 @@
 'This attribute is already in the set.': 'Dieses Attribut ist schon im Set.'
 'This attribute belongs to another workspace.': 'Dieses Attribut gehört zu einem anderen Workspace.'
 'An attribute can only move between groups of the same set.': 'Ein Attribut lässt sich nur innerhalb desselben Sets verschieben.'
+# E0d-2 — attribute values
+"This attribute set belongs to another workspace.": "Dieses Attribut-Set gehört zu einem anderen Workspace."
+"Each entry needs an attribute and a value.": "Jeder Eintrag braucht ein Attribut und einen Wert."
+"Unknown attribute.": "Unbekanntes Attribut."
+"The attribute \"{{ attribute }}\" is archived.": "Das Attribut „{{ attribute }}“ ist archiviert."
+"The attribute \"{{ attribute }}\" has no value per channel.": "Das Attribut „{{ attribute }}“ hat keine Werte je Kanal."
+"The attribute \"{{ attribute }}\" has no value per language.": "Das Attribut „{{ attribute }}“ hat keine Werte je Sprache."
+"This value is listed twice.": "Dieser Wert steht doppelt in der Anfrage."
+"\"{{ attribute }}\" is required.": "„{{ attribute }}“ ist ein Pflichtfeld."
+"Enter text.": "Gib einen Text ein."
+"The text is longer than {{ max }} characters. Use a multi-line text attribute for longer text.": "Der Text ist länger als {{ max }} Zeichen. Für längere Texte gibt es den Typ „Mehrzeiliger Text“."
+"The text is longer than {{ max }} characters.": "Der Text ist länger als {{ max }} Zeichen."
+"Enter a whole number.": "Gib eine ganze Zahl ein."
+"Enter a number.": "Gib eine Zahl ein."
+"Use at most 14 digits before and 6 after the decimal point.": "Höchstens 14 Stellen vor und 6 nach dem Komma."
+"Choose yes or no.": "Wähle Ja oder Nein."
+"Enter a date like 2027-01-31.": "Gib ein Datum im Format 2027-01-31 ein."
+"Choose one of the options.": "Wähle eine der Optionen."
+"Choose one or more of the options.": "Wähle eine oder mehrere Optionen."
+"This option does not belong to the attribute.": "Diese Option gehört nicht zu diesem Attribut."
+"The option \"{{ option }}\" is archived.": "Die Option „{{ option }}“ ist archiviert."

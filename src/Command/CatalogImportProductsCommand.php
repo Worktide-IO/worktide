@@ -11,6 +11,7 @@ use App\Entity\Product;
 use App\Entity\ProductVersion;
 use App\Entity\Workspace;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Catalog\JsonAttributeAdopter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,7 +21,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'app:catalog:import-products', description: 'Import product catalogue from JSON (cross-instance transfer)')]
 final class CatalogImportProductsCommand extends Command
 {
-    public function __construct(private readonly EntityManagerInterface $em)
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly JsonAttributeAdopter $adopter,
+    )
     {
         parent::__construct();
     }
@@ -127,6 +131,19 @@ final class CatalogImportProductsCommand extends Command
             }
 
             $this->em->flush();
+
+            // --- Pass 3: free attributes → typed attribute values (erp-plan 2.7) ---
+            $adoptWarnings = [];
+            foreach ($parentQueue as $entry) {
+                if (\is_array($entry['record']['attributes'] ?? null)) {
+                    foreach ($this->adopter->adopt($entry['product'], $entry['record']['attributes']) as $warning) {
+                        $adoptWarnings[] = $entry['product']->getSlug() . ': ' . $warning;
+                    }
+                }
+            }
+            foreach ($adoptWarnings as $warning) {
+                $output->writeln("<comment>{$warning}</comment>");
+            }
 
             if ($apply) {
                 $conn->commit();
