@@ -234,6 +234,30 @@ ws_commerce-Modul Sets, Optionen und Variantenachsen direkt durchreichen kann.
 - **Übernahme**: Die vorhandenen JSON-Schlüssel werden zu Textattributen im Set „Standard“, ihre
   Werte wandern in die Wertetabellen. Die Facetten-Suche (`/v1/products/facets`) liest danach aus
   den Wertetabellen und zeigt nur Attribute mit `isFilterable`.
+- **Schutz der Werte** (Regeln aus Abschnitt 2.9, für Attribute konkret):
+  - *Archivieren statt Löschen*: Ein Attribut mit Werten lässt sich nicht löschen. „Löschen“
+    archiviert es: Es verschwindet aus Formularen, Filtern, Exporten und Kanal-Syncs, die Werte
+    bleiben und kommen beim Zurückholen wieder. Endgültig löschen geht nur ohne Werte, als
+    eigene Admin-Aktion.
+  - *Datenbank als zweite Sicherung*: Die Wertetabellen verweisen mit `ON DELETE RESTRICT` auf
+    Attribut und Option, nie mit `CASCADE`. Dazu ein Doctrine-Guard wie bei den Custom Fields
+    (`CustomFieldDefinitionGuardListener`), damit jeder Schreibweg abgedeckt ist. Das Löschen
+    eines ganzen Workspaces räumt die Werte in einem eigenen Dienst zuerst ab.
+  - *Set-Wechsel ohne Verlust*: Wird ein Attribut aus einem Set genommen oder bekommt ein
+    Produkt ein anderes Set, bleiben die Werte gespeichert. Das Formular zeigt sie im Bereich
+    „nicht im Set“; kommt das Attribut zurück, sind sie wieder aktiv.
+  - *Auswahlwerte*: Eine benutzte Option lässt sich nicht löschen, nur mit einer anderen
+    zusammenführen (alle Werte wandern mit) oder archivieren.
+  - *Code und Typ*: Der Code ist nach dem Anlegen fest (Zuordnungsschlüssel für ws_commerce und
+    die Kanäle). Ein Typwechsel ist nur mit Umwandlungs-Vorschau möglich, die nicht umwandelbare
+    Werte auflistet; ohne Bestätigung geht kein Wert verloren.
+  - *Kanäle*: Ein archiviertes Attribut wird nie als leerer Wert an einen Marktplatz gesendet,
+    sonst überschriebe Worktide dort gepflegte Angaben. Vor dem Archivieren zeigt Worktide die
+    betroffenen Kanal-Zuordnungen.
+  - *Recht*: Das Attribut-Schema ändert nur, wer `catalog.manage_attributes` hat (neu, Standard:
+    Owner/Admin). `catalog.manage` bleibt das Recht, Werte an Produkten zu pflegen.
+  - *Verlauf*: Jede Wertänderung wird mit alt/neu, Person und Zeit protokolliert; ein früherer
+    Wert lässt sich zurückholen.
 
 ### 2.8 Dienstleistungs-Abrechnung
 
@@ -241,6 +265,38 @@ ws_commerce-Modul Sets, Optionen und Variantenachsen direkt durchreichen kann.
 - Abrechnungslauf: abrechenbare Zeiten und fällige Abos eines Zeitraums → Rechnungsentwurf pro
   Kunde; beim Buchen werden die Zeiten auf „billed“ gesetzt (der vorhandene Billed-Schutz greift
   dann automatisch).
+
+### 2.9 Schutz vor Datenverlust
+
+Destruktive Aktionen sind in einem ERP teurer als in einer Aufgabenliste: Ein gelöschter
+Steuerschlüssel oder ein gelöschtes Attribut trifft Hunderte Datensätze. Für alle Stammdaten
+(Artikel, Partner, Attribute, Steuerschlüssel, Preislisten, Lager, Kanäle) gelten deshalb dieselben
+Stufen:
+
+1. **Rechte trennen**: Struktur ändern (Attribute, Steuerschlüssel, Nummernkreise, Kanäle) ist
+   ein anderes Recht als Daten bearbeiten. Löschrechte für Struktur haben standardmäßig nur
+   Owner und Admin.
+2. **Archivieren statt Löschen**: Stammdaten werden als gelöscht markiert
+   (`SoftDeletableTrait`, global über `SoftDeleteRemoveProcessorDecorator`) oder archiviert,
+   nie sofort entfernt. Wiederherstellen geht über den **Papierkorb** (Phase E0e).
+3. **Verweise schützen**: Was noch verwendet wird, lässt sich nicht löschen. Die Meldung nennt die
+   Zahl („wird von 312 Produkten genutzt“) und den Ausweg (archivieren, zusammenführen). Fremd-
+   schlüssel auf Stammdaten sind `RESTRICT`, ein Doctrine-Guard prüft zusätzlich. Gebuchte Belege
+   sind unveränderbar (GoBD, Abschnitt 2.3); Steuerschlüssel haben deshalb gar kein Löschen,
+   sondern `active` und `validTo`.
+4. **Auswirkung zeigen**: Bestätigungsdialoge nennen die betroffene Menge. Bei Massenwirkung muss
+   der Name eingetippt werden.
+5. **Massenaktionen und Importe**: immer mit Probelauf und Vorschau; jeder Lauf bekommt eine
+   Kennung und lässt sich als Ganzes zurücknehmen.
+6. **Protokoll**: Wer hat wann was gelöscht oder geändert, mit dem Stand davor, damit
+   Wiederherstellen ohne Backup möglich ist (`domain_events`, Werte-Verlauf).
+7. **Backups** sind die letzte Rettung, nicht der Plan. Offen: prüfen, ob die
+   Installationsanleitung Datenbank-Sicherung und Wiederherstellung auf einen Zeitpunkt
+   (Binlog) beschreibt, und sie sonst ergänzen.
+
+Bereits umgesetzt: Custom Fields (nur Owner/Admin ändern das Schema, benutzte Felder lassen sich
+nur archivieren, Typ und Ziel sind fest), Steuerschlüssel ohne Löschen, Nummernkreise ohne
+Löschen und ohne Zurücksetzen der nächsten Nummer.
 
 ---
 
@@ -251,7 +307,7 @@ benutzbar.
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **E0 — Fundament** | vier PRs: **E0a** `WorkspaceModule` + `ModuleGuard`, Capabilities für Belege, Lager, Einkauf, Marktplätze · **E0b** `brick/money`, Mengen als Decimal, Nummernkreise, Steuerschlüssel DE/AT/CH · **E0c** Partner-Erweiterung (Debitor/Kreditor, Adressen, Zahlungsbedingungen, USt-IdNr.) · **E0d** Attribute, Optionen, Attribut-Sets mit Gruppen, typisierte Wertetabellen, Übernahme der JSON-Attribute (Abschnitt 2.7) | Grundlage für alles Weitere, sichtbar sind Einstellungen und das Attribut-Set-Formular |
+| **E0 — Fundament** | fünf PRs: **E0a** `WorkspaceModule` + `ModuleGuard`, Capabilities für Belege, Lager, Einkauf, Marktplätze · **E0b** `brick/money`, Mengen als Decimal, Nummernkreise, Steuerschlüssel DE/AT/CH · **E0c** Partner-Erweiterung (Debitor/Kreditor, Adressen, Zahlungsbedingungen, USt-IdNr.) · **E0d** Attribute, Optionen, Attribut-Sets mit Gruppen, typisierte Wertetabellen, Übernahme der JSON-Attribute, Schutz der Werte (Abschnitt 2.7) · **E0e** Papierkorb: gelöschte Datensätze je Workspace ansehen und wiederherstellen, automatisches Leeren nach Frist (Abschnitt 2.9) | Grundlage für alles Weitere, sichtbar sind Einstellungen, das Attribut-Set-Formular und der Papierkorb |
 | **E1 — Verkaufsbelege** | `BusinessDocument` + Zeilen, Belegkette, Buchen mit GoBD-Schutz, PDF über Gotenberg, Versand per Mail aus der vorhandenen Outbound-Schicht, Portal-Ansicht der Belege | eigene Angebote und Rechnungen |
 | **E2 — E-Rechnung** | ZUGFeRD/XRechnung erzeugen, KoSIT-Prüfung, Eingangsrechnungen aus der Inbox | gesetzliche Pflichten abgedeckt |
 | **E3 — Dienstleistungs-Abrechnung** | Stundensätze, Abrechnungslauf für Zeiten und Abos | Agenturen rechnen komplett in Worktide ab |
@@ -311,6 +367,7 @@ E1 zuerst die Belegart *Auftrag* fertig, vor Mahnwesen und Gutschriften.
 | Länder | DE, AT, CH von Anfang an |
 | Erste Kanäle | ws_commerce und Shopware; danach Kaufland, Amazon, eBay, OTTO |
 | Buchhaltungs-Übergabe | DATEV-Export und Lexoffice, pro Workspace wählbar |
+| Destruktive Aktionen | Archivieren statt Löschen, Verweise schützen, Papierkorb als eigener Schritt E0e vor E1 (Abschnitt 2.9) |
 
 Noch offen:
 
