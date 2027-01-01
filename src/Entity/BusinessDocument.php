@@ -353,6 +353,12 @@ class BusinessDocument
     public function getSellerSnapshot(): ?array { return $this->sellerSnapshot; }
     /** @return array<string, mixed>|null */
     public function getCustomerSnapshot(): ?array { return $this->customerSnapshot; }
+
+    /** For lists: the name printed on a posted document, the customer's current name on a draft. */
+    public function getCustomerName(): ?string
+    {
+        return $this->customerSnapshot['name'] ?? $this->customer?->getName();
+    }
     public function getPaymentTermText(): ?string { return $this->paymentTermText; }
     public function getPostedAt(): ?\DateTimeImmutable { return $this->postedAt; }
     public function getPostedBy(): ?User { return $this->postedBy; }

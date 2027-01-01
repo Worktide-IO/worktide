@@ -46,6 +46,7 @@ final class SalesDocumentsTest extends WebTestCase
         self::assertSame('draft', $body['status']);
         self::assertNull($body['number']);
         self::assertSame('EUR', $body['currency']);
+        self::assertSame('Kunde GmbH', $body['customerName']);
         self::assertSame('Hauptstraße 1', $body['billingAddress']['addressLine1'], 'address taken from the customer');
         // 3 × 19.99 = 59.97; 10 − 10 % = 9.00; net 68.97; 19 % once on the sum = 13.10 (13.1043)
         self::assertSame([6897, 1310, 8207], [$body['netMinor'], $body['taxMinor'], $body['grossMinor']]);
