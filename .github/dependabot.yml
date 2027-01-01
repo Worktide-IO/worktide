@@ -1,0 +1,36 @@
+# Keeps dependencies moving so security fixes arrive as PRs instead of piling
+# up. Security updates (Settings → Code security → Dependabot security updates)
+# are opened immediately regardless of this schedule; the weekly runs below
+# cover regular version bumps, grouped to keep the PR count low.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      symfony:
+        patterns: ['symfony/*']
+      api-platform:
+        patterns: ['api-platform/*']
+      doctrine:
+        patterns: ['doctrine/*']
+      other:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # No docker entry: the Dockerfile's FROM is built from ARGs
+  # (dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_VERSION}), which
+  # Dependabot cannot parse. The nightly Trivy image scan covers the base
+  # image's OS packages instead.
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']

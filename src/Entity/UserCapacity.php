@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -39,14 +39,18 @@ use Doctrine\ORM\Mapping as ORM;
         // WorkspaceScopeExtension (root.user == caller); every item/write op is
         // self-only. Previously any ROLE_USER could read or modify every user's
         // capacity across all tenants.
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'user' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(security: "object.getUser() == user"),
         new Post(securityPostDenormalize: "object.getUser() == user"),
         new Patch(security: "object.getUser() == user"),
         new Delete(security: "object.getUser() == user"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: ['user' => 'exact'])]
 class UserCapacity
 {
     use EntityIdTrait;

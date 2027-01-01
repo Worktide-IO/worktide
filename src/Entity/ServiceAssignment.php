@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -15,6 +13,8 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\SubscriptionStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -25,6 +25,8 @@ use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\ServiceAssignmentRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * A customer's subscription to one {@see ServiceVersion} — the many-to-many
@@ -52,7 +54,19 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'ServiceAssignment',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'customer' => new QueryParameter(filter: new UuidExactFilter()),
+                'system' => new QueryParameter(filter: new UuidExactFilter()),
+                'serviceVersion' => new QueryParameter(filter: new UuidExactFilter()),
+                'serviceVersion.service' => new QueryParameter(filter: new UuidExactFilter(), property: 'serviceVersion.service'),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'autoRenew' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['startedOn', 'nextBillingOn']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -60,16 +74,6 @@ use Doctrine\ORM\Mapping as ORM;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'customer' => 'exact',
-    'system' => 'exact',
-    'serviceVersion' => 'exact',
-    'serviceVersion.service' => 'exact',
-    'status' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['autoRenew'])]
-#[ApiFilter(OrderFilter::class, properties: ['startedOn', 'nextBillingOn'])]
 class ServiceAssignment implements HardDeleteOnly
 {
     use EntityIdTrait;

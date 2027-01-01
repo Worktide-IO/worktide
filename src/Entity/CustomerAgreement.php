@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -14,6 +13,8 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\AgreementStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -57,22 +58,24 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'CustomerAgreement',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'customer' => new QueryParameter(filter: new UuidExactFilter()),
+                'type' => new QueryParameter(filter: new UuidExactFilter()),
+                'typeSlug' => new QueryParameter(filter: new ExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['typeSlug', 'status', 'signedOn', 'validUntil']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'customer' => 'exact',
-    'type' => 'exact',
-    'typeSlug' => 'exact',
-    'status' => 'exact',
-    'tags.id' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['typeSlug', 'status', 'signedOn', 'validUntil'])]
 class CustomerAgreement implements TaggableInterface
 {
     use EntityIdTrait;
@@ -121,7 +124,7 @@ class CustomerAgreement implements TaggableInterface
 
     /** @var Collection<int, CustomerAgreementRevision> */
     #[ORM\OneToMany(mappedBy: 'agreement', targetEntity: CustomerAgreementRevision::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['versionNo' => 'ASC'])]
+    #[ORM\OrderBy(['versionNo' => \SortDirection::Ascending])]
     private Collection $revisions;
 
     #[ORM\Column(type: 'text', nullable: true)]

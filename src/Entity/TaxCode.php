@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\TaxCategory;
 use App\Entity\Enum\WorkspaceModuleCode;
 use App\Entity\Trait\EntityIdTrait;
@@ -22,6 +21,8 @@ use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Module\RequiresModule;
 use App\Repository\TaxCodeRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -47,7 +48,17 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ApiResource(
     shortName: 'TaxCode',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'country' => new QueryParameter(filter: new ExactFilter()),
+                'category' => new QueryParameter(filter: new ExactFilter()),
+                'code' => new QueryParameter(filter: new ExactFilter()),
+                'active' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['country', 'position', 'code']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(
             security: "is_granted('ROLE_USER')",
@@ -57,14 +68,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
             security: "is_granted('workspace.manage_settings', object.getWorkspace())",
             securityPostDenormalize: "is_granted('workspace.manage_settings', object.getWorkspace())",
         ),
-        new Delete(security: "is_granted('workspace.manage_settings', object.getWorkspace())"),
+        // No Delete: document lines will reference tax codes (E1), and a posted
+        // invoice must keep pointing at the code it was calculated with. A code
+        // that is no longer used is switched off (`active = false`) or ended
+        // with `validTo`; a new rate gets a new code.
     ],
     order: ['country' => 'ASC', 'position' => 'ASC'],
     paginationEnabled: false,
 )]
-#[ApiFilter(SearchFilter::class, properties: ['workspace' => 'exact', 'country' => 'exact', 'category' => 'exact', 'code' => 'exact'])]
-#[ApiFilter(BooleanFilter::class, properties: ['active'])]
-#[ApiFilter(OrderFilter::class, properties: ['country', 'position', 'code'])]
 class TaxCode
 {
     use EntityIdTrait;

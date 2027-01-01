@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
 use ApiPlatform\Doctrine\Orm\Filter\RangeFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiPlatform\Filter\JsonAttributeFilter;
 use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProductStatus;
@@ -25,6 +26,7 @@ use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\SoftDeletableTrait;
 use App\Entity\Trait\TaggableTrait;
 use App\Entity\Trait\TimestampableTrait;
+use App\Entity\Trait\TranslatableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\ProductRepository;
@@ -32,7 +34,6 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
-use App\Entity\Trait\TranslatableTrait;
 
 /**
  * An item in the agency's own catalogue of offerings — either a versioned
@@ -55,7 +56,26 @@ use App\Entity\Trait\TranslatableTrait;
 #[ApiResource(
     shortName: 'Product',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'id' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'slug' => new QueryParameter(filter: new ExactFilter()),
+                'type' => new QueryParameter(filter: new ExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'sku' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'category' => new QueryParameter(filter: new ExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'parent' => new QueryParameter(filter: new UuidExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'position', 'createdAt', 'sku', 'priceCents', 'stockQty', 'syncedAt']),
+                'priceCents' => new QueryParameter(filter: new RangeFilter()),
+                'stockQty' => new QueryParameter(filter: new RangeFilter()),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['parent']),
+                'attr' => new QueryParameter(filter: new JsonAttributeFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -63,23 +83,7 @@ use App\Entity\Trait\TranslatableTrait;
     ],
     mercure: true,
 )]
-#[ApiFilter(UuidExactFilter::class, properties: ['id'])]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'slug' => 'exact',
-    'type' => 'exact',
-    'status' => 'exact',
-    'name' => 'partial',
-    'sku' => 'partial',
-    'category' => 'exact',
-    'tags.id' => 'exact',
-    'parent' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'position', 'createdAt', 'sku', 'priceCents', 'stockQty', 'syncedAt'])]
-#[ApiFilter(RangeFilter::class, properties: ['priceCents', 'stockQty'])]
-#[ApiFilter(ExistsFilter::class, properties: ['parent'])]
 // Facet by arbitrary attribute keys: ?attr[Hersteller]=X&attr[Steuer][]=19% …
-#[ApiFilter(JsonAttributeFilter::class)]
 class Product implements TranslatableInterface, TaggableInterface
 {
     use TranslatableTrait;
@@ -124,7 +128,7 @@ class Product implements TranslatableInterface, TaggableInterface
     /** @var Collection<int, Product> */
     #[ApiProperty]
     #[ORM\OneToMany(mappedBy: 'parent', targetEntity: self::class)]
-    #[ORM\OrderBy(['position' => 'ASC', 'name' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending, 'name' => \SortDirection::Ascending])]
     private Collection $children;
 
     /** Sort order among siblings. */
@@ -209,7 +213,7 @@ class Product implements TranslatableInterface, TaggableInterface
 
     /** @var Collection<int, ProductVersion> */
     #[ORM\OneToMany(mappedBy: 'product', targetEntity: ProductVersion::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['releaseDate' => 'DESC'])]
+    #[ORM\OrderBy(['releaseDate' => \SortDirection::Descending])]
     private Collection $versions;
 
     public function __construct()

@@ -4,28 +4,31 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\CustomFieldTarget;
 use App\Entity\Enum\CustomFieldType;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
+use App\Entity\Trait\TranslatableTrait;
 use App\Entity\Trait\VersionedTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\CustomFieldDefinitionRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use App\Entity\Trait\TranslatableTrait;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Workspace-scoped definition of a user-defined field that can be attached to
@@ -41,22 +44,24 @@ use App\Entity\Trait\TranslatableTrait;
 #[ApiResource(
     shortName: 'CustomFieldDefinition',
     operations: [
-        new GetCollection(),
+        new GetCollection(
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'target' => new QueryParameter(filter: new ExactFilter()),
+                'type' => new QueryParameter(filter: new ExactFilter()),
+                'key' => new QueryParameter(filter: new ExactFilter()),
+                'label' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'isRequired' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isArchived' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['position', 'label', 'createdAt']),
+            ],
+        ),
         new Get(),
         new Post(),
         new Patch(),
         new Delete(),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'target' => 'exact',
-    'type' => 'exact',
-    'key' => 'exact',
-    'label' => 'partial',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isRequired', 'isArchived'])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'label', 'createdAt'])]
 class CustomFieldDefinition implements TranslatableInterface
 {
     use TranslatableTrait;
@@ -101,7 +106,7 @@ class CustomFieldDefinition implements TranslatableInterface
 
     /** @var Collection<int, CustomFieldOption> */
     #[ORM\OneToMany(targetEntity: CustomFieldOption::class, mappedBy: 'definition', cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['position' => 'ASC'])]
+    #[ORM\OrderBy(['position' => \SortDirection::Ascending])]
     private Collection $optionDefinitions;
 
     public function __construct()

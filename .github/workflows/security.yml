@@ -1,0 +1,148 @@
+name: Security
+
+# Periodic + per-change security scan of the API and everything it ships.
+# The nightly schedule matters most: new advisories against composer packages
+# or the FrankenPHP base image appear without any change in this repo, so a
+# push/PR-only check would never see them.
+#
+#   dependencies  composer audit against the Packagist/FriendsOfPHP advisory DB
+#   sast          Semgrep (PHP + generic security + secrets) → Security tab
+#   image         Trivy scan of the production image (OS packages + vendor/)
+#   report        opens (or comments on) one "Security scan failing" issue when
+#                 the nightly run fails, so a red schedule is never silent
+#
+# Findings land in Security → Code scanning. Accepted risks go into
+# .trivyignore with a reason; never silence a job wholesale.
+on:
+  schedule:
+    - cron: '23 3 * * *'   # daily 03:23 UTC
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: composer audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      # Reads composer.lock only — no install needed. Fails on any advisory.
+      - name: Audit locked dependencies
+        run: composer audit --locked --abandoned=report
+
+  sast:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:1.190.0
+    steps:
+      - uses: actions/checkout@v4
+
+      # Report-only: findings are triaged in the Security tab instead of
+      # breaking the build (several rules are noisy, e.g. var-in-href on
+      # server-built mail links).
+      - name: Scan
+        run: >-
+          semgrep scan
+          --config p/php --config p/security-audit --config p/secrets
+          --exclude vendor --exclude var
+          --metrics=off
+          --sarif --output semgrep.sarif
+
+      - name: Upload SARIF
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  image:
+    name: Trivy (production image)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build production image
+        run: docker build --target frankenphp_prod -t worktide-api:scan .
+
+      - name: Scan image (SARIF for the Security tab)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: worktide-api:scan
+          format: sarif
+          output: trivy-image.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: Upload SARIF
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+
+      # Second pass in table form: fails the job on fixable CRITICAL/HIGH.
+      - name: Fail on fixable CRITICAL/HIGH
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: worktide-api:scan
+          format: table
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          skip-setup-trivy: true
+
+  report:
+    name: Report nightly failure
+    needs: [dependencies, sast, image]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          title="Security scan failing"
+          gh label create security --repo "$repo" --color B60205 \
+            --description "Security scan finding" 2>/dev/null || true
+          existing=$(gh issue list --repo "$repo" --state open --label security \
+            --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$repo" \
+              --body "Still failing on $(date -u +%F): $RUN_URL"
+          else
+            gh issue create --repo "$repo" --label security --title "$title" \
+              --body "The nightly security scan failed on $(date -u +%F).
+
+          Run: $RUN_URL
+          Details: Security → Code scanning, and the job logs of the run.
+
+          Close this issue once the scan is green again."
+          fi

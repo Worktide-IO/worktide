@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\AssigneePrincipalType;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -48,7 +49,15 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'TaskAssignee',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'task' => new QueryParameter(filter: new UuidExactFilter()),
+                'principalType' => new QueryParameter(filter: new ExactFilter()),
+                'principalId' => new QueryParameter(filter: new UuidExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getTask())"),
         // POST is gated by ROLE_USER only — a state-processor / lifecycle
         // listener checks EDIT on the resolved task at persist time, so
@@ -58,12 +67,6 @@ use Symfony\Component\Uid\Uuid;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'task' => 'exact',
-    'principalType' => 'exact',
-    'principalId' => 'exact',
-])]
 class TaskAssignee
 {
     use EntityIdTrait;

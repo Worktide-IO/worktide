@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\SocialPlatform;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -35,7 +36,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ApiResource(
     shortName: 'SocialProfile',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'contact' => new QueryParameter(filter: new UuidExactFilter()),
+                'customer' => new QueryParameter(filter: new UuidExactFilter()),
+                'platform' => new QueryParameter(filter: new ExactFilter()),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -43,7 +51,6 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     ],
     mercure: true,
 )]
-#[ApiFilter(SearchFilter::class, properties: ['contact' => 'exact', 'customer' => 'exact', 'platform' => 'exact'])]
 #[Assert\Callback('validateExactlyOneOwner')]
 class SocialProfile
 {

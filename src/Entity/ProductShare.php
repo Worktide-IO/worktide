@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\ProductShareStatus;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -33,20 +34,22 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'ProductShare',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'sourceWorkspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'targetWorkspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'product' => new QueryParameter(filter: new UuidExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getSourceWorkspace()) or is_granted('VIEW', object.getTargetWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getTargetWorkspace())"),
         new Delete(security: "is_granted('EDIT', object.getSourceWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'sourceWorkspace' => 'exact',
-    'targetWorkspace' => 'exact',
-    'status' => 'exact',
-    'product' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt'])]
 class ProductShare
 {
     use EntityIdTrait;

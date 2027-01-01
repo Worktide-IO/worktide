@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\WebhookDeliveryStatus;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
@@ -34,12 +36,18 @@ use Symfony\Component\Uid\Uuid;
 #[ApiResource(
     shortName: 'WebhookDelivery',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'webhook' => new QueryParameter(filter: new UuidExactFilter()),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'eventName' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['attemptedAt', 'createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWebhook().getWorkspace())"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: ['webhook' => 'exact', 'status' => 'exact', 'eventName' => 'partial'])]
-#[ApiFilter(OrderFilter::class, properties: ['attemptedAt', 'createdAt'])]
 class WebhookDelivery
 {
     use EntityIdTrait;

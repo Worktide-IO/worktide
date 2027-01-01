@@ -273,6 +273,22 @@ final class NumbersAndTaxTest extends WebTestCase
         self::assertSame(403, $this->responseStatus());
     }
 
+    public function testTaxCodesCannotBeDeletedOnlySwitchedOff(): void
+    {
+        $ctx = $this->seed();
+        $this->enableModule($ctx['ws'], WorkspaceModuleCode::Sales);
+        $code = $this->taxCodes($ctx['ws'])['DE-7'];
+        $uri = '/v1/tax_codes/' . $code->getId()?->toRfc4122();
+
+        // Even the owner: posted documents will point at the code they were calculated with.
+        $this->apiRequest('DELETE', $uri, $this->jwt($ctx['admin']));
+        self::assertSame(405, $this->responseStatus());
+
+        $this->apiPatch($uri, $this->jwt($ctx['admin']), ['active' => false]);
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        self::assertFalse($this->jsonBody()['active']);
+    }
+
     public function testTaxCodesStayInTheirWorkspace(): void
     {
         $ctx = $this->seed();

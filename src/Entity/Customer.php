@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\BooleanFilter;
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
 use ApiPlatform\Doctrine\Orm\Filter\ExistsFilter;
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use App\ApiPlatform\Filter\UuidExactFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\PartialSearchFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Entity\Enum\CustomerStatus;
 use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
@@ -28,6 +28,8 @@ use App\Repository\CustomerRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -57,7 +59,25 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     shortName: 'Customer',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'id' => new QueryParameter(filter: new UuidExactFilter()),
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'name' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'legalName' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'email' => new QueryParameter(filter: new PartialSearchFilter(caseSensitive: true)),
+                'status' => new QueryParameter(filter: new ExactFilter()),
+                'industry' => new QueryParameter(filter: new UuidExactFilter()),
+                'tags.id' => new QueryParameter(filter: new UuidExactFilter(), property: 'tags.id'),
+                'isCompany' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isCustomer' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'isVendor' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'portalEnabled' => new QueryParameter(filter: new ExactFilter(), nativeType: new BuiltinType(TypeIdentifier::BOOL), castToNativeType: true),
+                'exists[:property]' => new QueryParameter(filter: new ExistsFilter(), properties: ['deletedAt']),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['name', 'createdAt', 'updatedAt', 'status']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(security: "is_granted('ROLE_USER')"),
         new Patch(security: "is_granted('EDIT', object.getWorkspace())"),
@@ -69,19 +89,6 @@ use Symfony\Component\Validator\Constraints as Assert;
     // collection IRI for a wildcard match or to a single-customer IRI.
     mercure: true,
 )]
-#[ApiFilter(UuidExactFilter::class, properties: ['id'])]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'name' => 'partial',
-    'legalName' => 'partial',
-    'email' => 'partial',
-    'status' => 'exact',
-    'industry' => 'exact',
-    'tags.id' => 'exact',
-])]
-#[ApiFilter(BooleanFilter::class, properties: ['isCompany', 'isCustomer', 'isVendor', 'portalEnabled'])]
-#[ApiFilter(ExistsFilter::class, properties: ['deletedAt'])]
-#[ApiFilter(OrderFilter::class, properties: ['name', 'createdAt', 'updatedAt', 'status'])]
 class Customer
 {
     use EntityIdTrait;
@@ -210,7 +217,7 @@ class Customer
      * Orthogonal to the workspace-wide `settings.portal.enabled` toggle, which
      * gates the /v1/portal/* endpoints themselves (see {@see \App\Service\Portal\PortalAccessResolver}).
      */
-    #[ORM\Column]
+    #[ORM\Column(options: ['default' => false])]
     private bool $portalEnabled = false;
 
     public function isPortalEnabled(): bool { return $this->portalEnabled; }

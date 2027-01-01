@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
-use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
+use App\ApiPlatform\Filter\UuidExactFilter;
 use App\Repository\PublicFormSubmissionRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -34,15 +34,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     shortName: 'PublicFormSubmission',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_USER')"),
+        new GetCollection(
+            security: "is_granted('ROLE_USER')",
+            parameters: [
+                'workspace' => new QueryParameter(filter: new UuidExactFilter()),
+                'form' => new QueryParameter(filter: new UuidExactFilter()),
+                'order[:property]' => new QueryParameter(filter: new SortFilter(), properties: ['createdAt']),
+            ],
+        ),
         new Get(security: "is_granted('VIEW', object)"),
     ],
 )]
-#[ApiFilter(SearchFilter::class, properties: [
-    'workspace' => 'exact',
-    'form' => 'exact',
-])]
-#[ApiFilter(OrderFilter::class, properties: ['createdAt'])]
 class PublicFormSubmission
 {
     use \App\Entity\Trait\EntityIdTrait;
