@@ -60,26 +60,26 @@ final class BillingRunsTest extends WebTestCase
         $bill = $body['customers'][0];
         self::assertTrue($bill['billable']);
         self::assertSame('DE-19', $bill['taxCode']['code']);
-        self::assertSame(200, $bill['minutes']);
-        self::assertSame(4, $bill['timeEntryCount']);
+        self::assertSame(215, $bill['minutes']);
+        self::assertSame(5, $bill['timeEntryCount']);
         $lines = array_map(static fn (array $l) => [$l['name'], $l['quantity'], $l['unitPriceMinor'], $l['netMinor']], $bill['lines']);
         self::assertSame([
             // Dec 10, member: person rate 80 (the project rate starts Dec 15).
-            // Dec 20 admin and Dec 21 member: the project rate 120 beats the
+            // Dec 20 and 24 admin, Dec 21 member: the project rate 120 beats the
             // person rate and the travel rate 50.
             ['Website – Entwicklung', '1.5000', 8000, 12000],
-            ['Website – Entwicklung', '1.3333', 12000, 16000], // 80 min
+            ['Website – Entwicklung', '1.5833', 12000, 19000], // 95 min
             ['Website – Reise', '0.5000', 12000, 6000],
             ['Hosting', '1', 2900, 2900],
         ], $lines);
         self::assertSame(['2026-12-15', '2027-01-14'], [$bill['lines'][3]['periodStart'], $bill['lines'][3]['periodEnd']], 'the monthly period that starts in December');
-        self::assertSame(36900, $bill['netMinor']);
+        self::assertSame(39900, $bill['netMinor']);
 
         $this->startRun($admin, $ctx, [$ctx['customer']->getId()->toRfc4122()]);
         self::assertSame(201, $this->responseStatus(), $this->rawBody());
         $created = $this->jsonBody();
         self::assertCount(1, $created['documents']);
-        self::assertSame(36900, $created['documents'][0]['netMinor']);
+        self::assertSame(39900, $created['documents'][0]['netMinor']);
 
         $doc = $this->reload($created['documents'][0]['@id']);
         self::assertSame('invoice', $doc->getType()->value);
@@ -92,9 +92,9 @@ final class BillingRunsTest extends WebTestCase
             array_map(static fn ($l) => $l->getLineType()->value . ':' . $l->getName(), $doc->getLines()->toArray()),
         );
         self::assertSame('Zeitraum 15.12.2026 – 14.01.2027', $doc->getLines()->last()->getDescription());
-        self::assertSame(4, $this->linkedEntries($doc));
+        self::assertSame(5, $this->linkedEntries($doc));
         $run = $this->em->find(BillingRun::class, $created['id']);
-        self::assertSame([1, 4, 1], [$run->getDocumentCount(), $run->getTimeEntryCount(), $run->getSubscriptionLineCount()]);
+        self::assertSame([1, 5, 1], [$run->getDocumentCount(), $run->getTimeEntryCount(), $run->getSubscriptionLineCount()]);
 
         // Nothing is billed twice.
         $this->preview($admin, $ctx);
@@ -110,7 +110,7 @@ final class BillingRunsTest extends WebTestCase
         // Posting bills the entries.
         $this->action($ctx['admin'], $doc, 'post');
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
-        self::assertSame([4, 4], $this->billedState($doc), 'all four entries billed');
+        self::assertSame([5, 5], $this->billedState($doc), 'all five entries billed');
         $html = (string) self::getContainer()->get(FakePdfRenderer::class)->lastHtml;
         self::assertStringContainsString('Leistungszeitraum', $html);
         self::assertStringContainsString('01.12.2026 – 31.12.2026', $html);
@@ -121,7 +121,7 @@ final class BillingRunsTest extends WebTestCase
         self::assertSame([0, 0], $this->billedState($doc));
         $this->preview($admin, $ctx);
         $bill = $this->jsonBody()['customers'][0];
-        self::assertSame(36900, $bill['netMinor'], 'everything can be billed again');
+        self::assertSame(39900, $bill['netMinor'], 'everything can be billed again');
     }
 
     public function testAnEntryOnADraftCannotBeChanged(): void
@@ -165,7 +165,7 @@ final class BillingRunsTest extends WebTestCase
         $travel = array_values(array_filter($doc->getLines()->toArray(), static fn ($l) => $l->getName() === 'Website – Reise'))[0];
         $this->apiRequest('DELETE', '/v1/business_document_lines/' . $travel->getId()->toRfc4122(), $admin);
         self::assertSame(204, $this->responseStatus(), $this->rawBody());
-        self::assertSame(3, $this->linkedEntries($doc));
+        self::assertSame(4, $this->linkedEntries($doc));
     }
 
     public function testRoundingAndSingleEntries(): void
@@ -175,8 +175,8 @@ final class BillingRunsTest extends WebTestCase
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
         $bill = $this->jsonBody()['customers'][0];
         $time = array_values(array_filter($bill['lines'], static fn (array $l) => $l['kind'] === 'time'));
-        self::assertSame(['10.12.2026 · Website – Entwicklung', '20.12.2026 · Website – Entwicklung', '20.12.2026 · Website – Reise', '21.12.2026 · Website – Entwicklung'], array_column($time, 'name'), 'one line per entry, in date order');
-        self::assertSame(['1.5000', '1.0000', '0.5000', '0.5000'], array_column($time, 'quantity'), '20 minutes rounded up to 30, the rest already multiples of 15');
+        self::assertSame(['10.12.2026 · Website – Entwicklung', '20.12.2026 · Website – Entwicklung', '20.12.2026 · Website – Reise', '21.12.2026 · Website – Entwicklung', '24.12.2026 · Website – Entwicklung'], array_column($time, 'name'), 'one line per entry, in date order');
+        self::assertSame(['1.5000', '1.0000', '0.5000', '0.5000', '0.2500'], array_column($time, 'quantity'), '20 minutes rounded up to 30, the rest already multiples of 15');
         self::assertStringContainsString('Logo', (string) $time[0]['description'], 'the note of the entry');
 
         $this->preview($this->jwt($ctx['admin']), $ctx, ['roundingMinutes' => 7]);
@@ -194,7 +194,7 @@ final class BillingRunsTest extends WebTestCase
         $this->em->flush();
         $this->preview($this->jwt($ctx['admin']), $ctx);
         $bill = $this->jsonBody()['customers'][0];
-        self::assertSame([['code' => 'no_rate', 'count' => 4, 'minutes' => 200]], $bill['warnings']);
+        self::assertSame([['code' => 'no_rate', 'count' => 5, 'minutes' => 215]], $bill['warnings']);
         self::assertSame(['Hosting'], array_column($bill['lines'], 'name'), 'the subscription is still billed');
     }
 
@@ -329,7 +329,8 @@ final class BillingRunsTest extends WebTestCase
         $entry($admin, $project, $travel, '2026-12-20 11:00', 30);
         $entry($admin, $project, $dev, '2026-12-21 09:00', 60, ['billable' => false]);
         $entry($admin, $project, $dev, '2026-12-22 09:00', 60, ['billed' => true]);
-        $entry($admin, $project, $dev, '2026-12-23 09:00', 60, ['running' => true]);
+        $entry($admin, $project, $dev, '2026-12-23 09:00', 0, ['running' => true]); // empty
+        $entry($admin, $project, $dev, '2026-12-24 09:00', 15, ['running' => true, 'note' => 'nur Dauer']); // duration only, no end: billed
         $entry($admin, $project, $dev, '2026-11-30 09:00', 60);
         $entry($admin, $internal, $dev, '2026-12-05 09:00', 45);
 
@@ -390,15 +391,15 @@ final class BillingRunsTest extends WebTestCase
             ->setParameter('doc', $doc->getId()->toBinary())->getSingleScalarResult();
     }
 
-    /** @return array{0: int, 1: int} of the four billable December entries: how many are billed, how many are on an invoice line */
+    /** @return array{0: int, 1: int} of the five billable December entries: how many are billed, how many are on an invoice line */
     private function billedState(BusinessDocument $doc): array
     {
         $this->em->clear();
         $rows = $this->em->createQuery('SELECT t.isBilled AS billed, IDENTITY(t.invoiceLine) AS line FROM ' . TimeEntry::class . ' t WHERE t.workspace = :ws AND t.startsAt IN (:starts)')
             ->setParameter('ws', $doc->getWorkspace()->getId()->toBinary())
-            ->setParameter('starts', ['2026-12-10 09:00:00', '2026-12-20 09:00:00', '2026-12-20 11:00:00', '2026-12-21 14:00:00'])
+            ->setParameter('starts', ['2026-12-10 09:00:00', '2026-12-20 09:00:00', '2026-12-20 11:00:00', '2026-12-21 14:00:00', '2026-12-24 09:00:00'])
             ->getArrayResult();
-        self::assertCount(4, $rows);
+        self::assertCount(5, $rows);
 
         return [\count(array_filter($rows, static fn ($r) => $r['billed'])), \count(array_filter($rows, static fn ($r) => $r['line'] !== null))];
     }

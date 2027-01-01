@@ -37,7 +37,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * yet. Used for the preview and — with row locks, inside the transaction —
  * by {@see BillingRunExecutor}, so both see exactly the same rules.
  *
- * Time counts when it is billable, finished, not billed, on no invoice line
+ * Time counts when it is billable, has a duration, is not billed, on no invoice line
  * and its project belongs to a customer. A subscription period counts when
  * it starts within the period, the assignment was active then (a cancelled
  * one up to its end date; paused and trial ones not) and no invoice that is
@@ -236,7 +236,9 @@ final class BillingPlanner
             ->leftJoin('t.project', 'p')
             ->leftJoin('p.customer', 'c')
             ->where('t.workspace = :ws')
-            ->andWhere('t.isBillable = true AND t.isBilled = false AND t.invoiceLine IS NULL AND t.endsAt IS NOT NULL')
+            // No endsAt is a duration-only entry (manual, imported), not a running
+            // timer — those live in ActiveTimer until stopped.
+            ->andWhere('t.isBillable = true AND t.isBilled = false AND t.invoiceLine IS NULL AND t.durationMinutes > 0')
             ->andWhere('t.startsAt >= :from AND t.startsAt < :until')
             ->setParameter('ws', $ws)
             ->setParameter('from', $from)
