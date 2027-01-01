@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08">
+  <BkToCstmrDbtCdtNtfctn>
+    <GrpHdr><MsgId>NTF-20261230-1</MsgId><CreDtTm>2026-12-30T14:00:00</CreDtTm></GrpHdr>
+    <Ntfctn>
+      <Id>NTF-1</Id>
+      <Acct><Id><IBAN>CH4431999123000889012</IBAN></Id></Acct>
+      <Ntry>
+        <Amt Ccy="CHF">1250.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-12-30</Dt></BookgDt>
+        <ValDt><Dt>2026-12-30</Dt></ValDt>
+        <AcctSvcrRef>CH-REF-1</AcctSvcrRef>
+        <NtryDtls><TxDtls>
+          <Refs><EndToEndId>NOTPROVIDED</EndToEndId><AcctSvcrRef>CH-TX-1</AcctSvcrRef></Refs>
+          <Amt Ccy="CHF">1250.00</Amt>
+          <RltdPties>
+            <Dbtr><Pty><Nm>Muster AG</Nm></Pty></Dbtr>
+            <DbtrAcct><Id><IBAN>CH9300762011623852957</IBAN></Id></DbtrAcct>
+            <UltmtDbtr><Pty><Nm>Muster Holding AG</Nm></Pty></UltmtDbtr>
+          </RltdPties>
+          <RmtInf><Strd><CdtrRefInf><Tp><CdOrPrtry><Prtry>QRR</Prtry></CdOrPrtry></Tp><Ref>00 00000 00000 00202 70000 00427</Ref></CdtrRefInf></Strd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="CHF">80.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts><Cd>INFO</Cd></Sts>
+        <BookgDt><Dt>2026-12-30</Dt></BookgDt>
+      </Ntry>
+    </Ntfctn>
+  </BkToCstmrDbtCdtNtfctn>
+</Document>

@@ -9,6 +9,8 @@ use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Enum\Capability;
 use App\Entity\BillingRun;
+use App\Entity\BankStatement;
+use App\Entity\BankTransaction;
 use App\Entity\Payment;
 use App\Entity\PaymentAllocation;
 use App\Entity\HourlyRate;
@@ -33,6 +35,8 @@ final class CapabilityScopedCollectionExtension implements QueryCollectionExtens
         HourlyRate::class => Capability::HourlyRateManage,
         BillingRun::class => Capability::BillingRunExecute,
         Payment::class => Capability::PaymentManage,
+        BankStatement::class => Capability::PaymentManage,
+        BankTransaction::class => Capability::PaymentManage,
         PaymentAllocation::class => Capability::PaymentManage,
     ];
 

@@ -156,3 +156,15 @@
 'This document does not exist.': 'Diesen Beleg gibt es nicht.'
 'Enter the amount for {{ number }}.': 'Gib den Betrag für {{ number }} ein.'
 'Payments are allocated to this document: remove them first.': 'Diesem Beleg sind Zahlungen zugeordnet: Entferne die Zuordnung zuerst.'
+
+# ERP E4b — bank statements (camt)
+'This ZIP archive cannot be opened.': 'Dieses ZIP-Archiv lässt sich nicht öffnen.'
+'The ZIP archive holds no camt files.': 'Das ZIP-Archiv enthält keine camt-Dateien.'
+'A file in the ZIP archive is too large.': 'Eine Datei im ZIP-Archiv ist zu groß.'
+'This is not a camt file (camt.052, camt.053 or camt.054).': 'Das ist keine camt-Datei (camt.052, camt.053 oder camt.054).'
+'The file holds no account statement.': 'Die Datei enthält keinen Kontoauszug.'
+'This transaction is already booked.': 'Dieser Umsatz ist schon gebucht.'
+'A transaction without an amount cannot be booked.': 'Ein Umsatz ohne Betrag lässt sich nicht buchen.'
+'This transaction is booked: delete its payment first.': 'Dieser Umsatz ist gebucht: Lösche zuerst seine Zahlung.'
+'Transactions of this statement are booked: delete their payments first.': 'Umsätze dieses Auszugs sind gebucht: Lösche zuerst ihre Zahlungen.'
+'The file is too large.': 'Die Datei ist zu groß.'

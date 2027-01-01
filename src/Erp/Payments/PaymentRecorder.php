@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Erp\Payments;
 
+use App\Entity\BankTransaction;
 use App\Entity\BusinessDocument;
 use App\Entity\Customer;
 use App\Entity\DomainEventLog;
@@ -152,6 +153,10 @@ final class PaymentRecorder
                 'method' => $payment->getMethod()->value,
                 'documents' => array_map(static fn (BusinessDocument $d) => $d->getNumber(), $docs),
             ]));
+            // A bank transaction booked as this payment is open again (the FK would do it too, but not for loaded entities).
+            foreach ($this->em->getRepository(BankTransaction::class)->findBy(['payment' => $payment]) as $transaction) {
+                $transaction->unbook();
+            }
             $this->em->remove($payment);
             $this->em->flush();
             foreach ($docs as $doc) {
