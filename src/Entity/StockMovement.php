@@ -18,6 +18,7 @@ use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Module\RequiresModule;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -76,10 +77,16 @@ class StockMovement
     #[ORM\Column(type: 'date_immutable')]
     private \DateTimeImmutable $bookedOn;
 
-    /** The delivery note or stocktake that caused it. */
+    /** The delivery note or invoice that caused it. */
     #[ORM\ManyToOne(targetEntity: BusinessDocument::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
     private ?BusinessDocument $document = null;
+
+    /** The stocktake whose difference it books (E5d). */
+    #[ORM\ManyToOne(targetEntity: Stocktake::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    #[Ignore]
+    private ?Stocktake $stocktake = null;
 
     /** Both legs of a transfer share it. */
     #[ORM\Column(type: 'uuid', nullable: true)]
@@ -123,6 +130,11 @@ class StockMovement
     public function getBookedOn(): \DateTimeImmutable { return $this->bookedOn; }
     public function getDocument(): ?BusinessDocument { return $this->document; }
     public function setDocument(?BusinessDocument $d): self { $this->document = $d; return $this; }
+    #[Ignore]
+    public function getStocktake(): ?Stocktake { return $this->stocktake; }
+    /** Stocktakes are no API resource; lists link them by id. */
+    public function getStocktakeId(): ?string { return $this->stocktake?->getId()->toRfc4122(); }
+    public function setStocktake(?Stocktake $s): self { $this->stocktake = $s; return $this; }
     public function getTransferId(): ?Uuid { return $this->transferId; }
     public function setTransferId(?Uuid $id): self { $this->transferId = $id; return $this; }
     public function getNote(): ?string { return $this->note; }

@@ -247,3 +247,9 @@
 'Make another warehouse the default instead.': 'Mache stattdessen ein anderes Lager zum Standardlager.'
 'The default warehouse cannot be switched off; make another one the default first.': 'Das Standardlager lässt sich nicht ausschalten; mache zuerst ein anderes Lager zum Standard.'
 '"{warehouse}" still holds stock; move it to another warehouse first.': 'In „{warehouse}“ liegt noch Bestand; lagere ihn zuerst um.'
+# ERP E5d — Inventur
+'A stocktake of this warehouse is already open.': 'Für dieses Lager läuft schon eine Inventur.'
+'Enter what you counted: zero or more, at most four decimals.': 'Gib die gezählte Menge ein: null oder mehr, höchstens vier Nachkommastellen.'
+'Count at least one article before posting.': 'Zähle vor dem Buchen mindestens einen Artikel.'
+'The stocktake is already posted.': 'Die Inventur ist schon gebucht.'
+'Enter the counting day as a date.': 'Gib den Zähltag als Datum ein.'

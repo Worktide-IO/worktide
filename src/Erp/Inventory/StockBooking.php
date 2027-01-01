@@ -7,6 +7,7 @@ namespace App\Erp\Inventory;
 use App\Entity\BusinessDocument;
 use App\Entity\Enum\StockMovementReason;
 use App\Entity\Product;
+use App\Entity\Stocktake;
 use App\Entity\Warehouse;
 use Brick\Math\BigDecimal;
 use Symfony\Component\Uid\Uuid;
@@ -23,5 +24,6 @@ final readonly class StockBooking
         public ?BusinessDocument $document = null,
         public ?string $note = null,
         public ?Uuid $transferId = null,
+        public ?Stocktake $stocktake = null,
     ) {}
 }

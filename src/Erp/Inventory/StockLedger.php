@@ -99,7 +99,8 @@ final class StockLedger
                 $movement = (new StockMovement($b->product, $b->warehouse, self::format($b->quantity), self::format($after), $b->reason, $b->bookedOn, $user))
                     ->setDocument($b->document)
                     ->setNote($b->note)
-                    ->setTransferId($b->transferId);
+                    ->setTransferId($b->transferId)
+                    ->setStocktake($b->stocktake);
                 $this->em->persist($movement);
                 $movements[] = $movement;
             }
