@@ -17,7 +17,7 @@ use Symfony\Component\Uid\Uuid;
  * one of them on before this migration never pass that moment again, so the
  * migration gives them the templates once.
  */
-final class Version20270101015130 extends AbstractMigration
+final class Version20270101130000 extends AbstractMigration
 {
     public function getDescription(): string
     {
