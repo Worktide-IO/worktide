@@ -50,10 +50,12 @@ use Symfony\Component\Uid\Uuid;
                 'targetId' => new QueryParameter(filter: new UuidExactFilter()),
             ],
         ),
-        new Get(),
-        new Post(),
-        new Patch(),
-        new Delete(),
+        new Get(security: "is_granted('VIEW', object.getWorkspace())"),
+        // Values are content: every member fills them in, as before. The check
+        // only adds what was missing — the caller must belong to the workspace.
+        new Post(securityPostDenormalize: "is_granted('VIEW', object.getWorkspace())"),
+        new Patch(security: "is_granted('VIEW', object.getWorkspace())"),
+        new Delete(security: "is_granted('VIEW', object.getWorkspace())"),
     ],
 )]
 class CustomFieldValue
