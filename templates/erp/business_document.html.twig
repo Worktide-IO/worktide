@@ -133,7 +133,9 @@
     </table>
   {% endif %}
 
-  {% if payment and payment.prepaidAt is defined %}
+  {% if payment and payment.swiss is defined %}
+    <p class="notes">{{ 'qrbill.see_payment_part'|trans }}</p>
+  {% elseif payment and payment.prepaidAt is defined %}
     <div class="prepaid">{{ (payment.prepaidVia ? 'pay.prepaid_via' : 'pay.prepaid')|trans({'%date%': payment.prepaidAt, '%via%': payment.prepaidVia}) }}</div>
   {% elseif payment %}
     <div class="pay">

@@ -77,3 +77,16 @@ pay:
   reference: Verwendungszweck
   prepaid: 'Bereits bezahlt am %date%. Bitte nicht erneut überweisen.'
   prepaid_via: 'Bereits bezahlt am %date% per %via%. Bitte nicht erneut überweisen.'
+qrbill:
+  see_payment_part: 'Bitte verwenden Sie für die Zahlung den QR-Zahlteil auf der letzten Seite.'
+  separate: 'Vor der Einzahlung abzutrennen'
+  receipt: 'Empfangsschein'
+  payment_part: 'Zahlteil'
+  account: 'Konto / Zahlbar an'
+  reference: 'Referenz'
+  additional: 'Zusätzliche Informationen'
+  payable_by: 'Zahlbar durch'
+  payable_by_blank: 'Zahlbar durch (Name/Adresse)'
+  currency: 'Währung'
+  amount: 'Betrag'
+  acceptance: 'Annahmestelle'

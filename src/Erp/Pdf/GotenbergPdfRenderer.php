@@ -26,11 +26,27 @@ final class GotenbergPdfRenderer implements PdfRenderer
         private readonly string $gotenbergUrl,
     ) {}
 
-    public function render(string $html, ?string $footerHtml = null): string
+    public function render(string $html, ?string $footerHtml = null, ?string $appendixHtml = null): string
     {
         if ($this->gotenbergUrl === '') {
             throw new PdfUnavailableException('PDF rendering is not configured (GOTENBERG_URL).');
         }
+        $document = $this->convert($html, $footerHtml);
+        if ($appendixHtml === null) {
+            return $document;
+        }
+
+        // Chromium prints the footer template on every page, whatever the page's
+        // margins — so the appendix is rendered on its own and merged (qpdf).
+        // Gotenberg merges in alphanumeric order of the file names.
+        return $this->post('/forms/pdfengines/merge', [
+            ['files' => new DataPart($document, '1-document.pdf', 'application/pdf')],
+            ['files' => new DataPart($this->convert($appendixHtml, null), '2-appendix.pdf', 'application/pdf')],
+        ]);
+    }
+
+    private function convert(string $html, ?string $footerHtml): string
+    {
         $fields = [
             ['files' => new DataPart($html, 'index.html', 'text/html')],
             ['preferCssPageSize' => 'true'],
@@ -39,9 +55,16 @@ final class GotenbergPdfRenderer implements PdfRenderer
         if ($footerHtml !== null) {
             $fields[] = ['files' => new DataPart($footerHtml, 'footer.html', 'text/html')];
         }
+
+        return $this->post('/forms/chromium/convert/html', $fields);
+    }
+
+    /** @param list<array<string, mixed>> $fields */
+    private function post(string $route, array $fields): string
+    {
         $form = new FormDataPart($fields);
         try {
-            $response = $this->httpClient->request('POST', rtrim($this->gotenbergUrl, '/') . '/forms/chromium/convert/html', [
+            $response = $this->httpClient->request('POST', rtrim($this->gotenbergUrl, '/') . $route, [
                 'headers' => $form->getPreparedHeaders()->toArray(),
                 'body' => $form->bodyToIterable(),
                 'timeout' => 60,

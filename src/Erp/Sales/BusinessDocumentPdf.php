@@ -12,6 +12,7 @@ use App\Entity\Enum\TaxCategory;
 use App\Erp\EInvoice\EInvoicePolicy;
 use App\Erp\EInvoice\XRechnungWriter;
 use App\Erp\Pdf\EpcQrCode;
+use App\Erp\Pdf\SwissQrBill;
 use App\Erp\Pdf\PdfRenderer;
 use App\Erp\Pdf\PdfUnavailableException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -63,8 +64,8 @@ final class BusinessDocumentPdf
 
         // The e-invoice first: it is archived even while the PDF service is down.
         $xml = $this->einvoiceXml($document);
-        [$html, $footer] = $this->localeSwitcher->runWithLocale(self::DOCUMENT_LOCALE, fn (): array => $this->renderPages($document));
-        $bytes = $this->renderer->render($html, $footer);
+        [$html, $footer, $appendix] = $this->localeSwitcher->runWithLocale(self::DOCUMENT_LOCALE, fn (): array => $this->renderPages($document));
+        $bytes = $this->renderer->render($html, $footer, $appendix);
         if (!$document->isDraft()) {
             if ($xml !== null) {
                 // ZUGFeRD: the archived XRechnung, byte for byte, inside a PDF/A-3.
@@ -138,7 +139,7 @@ final class BusinessDocumentPdf
         return $this->localeSwitcher->runWithLocale(self::DOCUMENT_LOCALE, fn (): string => $this->renderPages($document)[0]);
     }
 
-    /** @return array{0: string, 1: string} the document and its footer page */
+    /** @return array{0: string, 1: string, 2: string|null} the document, its footer page and the Swiss QR-bill page */
     private function renderPages(BusinessDocument $document): array
     {
         $draft = $document->isDraft();
@@ -204,25 +205,28 @@ final class BusinessDocumentPdf
             'notes' => self::taxNotes($categories, (bool) ($seller['isSmallBusiness'] ?? false), $seller['country'] ?? null),
             // Paid in advance: "payable within 14 days" would contradict the note.
             'paymentTermText' => $document->getPrepaidAt() !== null ? null : ($draft ? BusinessDocumentSnapshots::paymentTermText($document) : $document->getPaymentTermText()),
-            'payment' => self::payment($document, $seller),
+            'payment' => self::payment($document, $seller, $customer),
             'corrects' => $document->getCorrects(),
         ];
 
         return [
             $this->twig->render('erp/business_document.html.twig', $context),
             $this->twig->render('erp/business_document_footer.html.twig', $context),
+            isset($context['payment']['swiss']) ? $this->twig->render('erp/qr_bill.html.twig', $context) : null,
         ];
     }
 
     /**
-     * Invoices only: either the advance-payment note, or a transfer QR code
-     * (EPC/GiroCode — EUR only; CHF would need the Swiss QR-bill) with the
-     * bank details spelled out next to it.
+     * Invoices only: either the advance-payment note, the Swiss QR-bill (a
+     * CH/LI account, CHF or EUR: Swiss banking apps expect it) printed as
+     * its own last page, or an EPC/GiroCode (EUR) with the bank details
+     * spelled out next to it.
      *
      * @param array<string, mixed> $seller
-     * @return array<string, string|null>|null
+     * @param array<string, mixed> $customer
+     * @return array<string, mixed>|null
      */
-    private static function payment(BusinessDocument $document, array $seller): ?array
+    private static function payment(BusinessDocument $document, array $seller, array $customer): ?array
     {
         if ($document->getType() !== BusinessDocumentType::Invoice) {
             return null;
@@ -233,6 +237,30 @@ final class BusinessDocumentPdf
         $iban = (string) ($seller['iban'] ?? '');
         $name = (string) ($seller['legalName'] ?? '');
         $reference = (string) ($document->getNumber() ?? '');
+
+        if (SwissQrBill::appliesTo($iban, $document->getCurrency())) {
+            $billing = $document->getBillingAddress() ?? [];
+            $bill = SwissQrBill::build(
+                ['name' => $name, 'street' => $seller['addressLine1'] ?? null, 'postalCode' => $seller['zip'] ?? null, 'town' => $seller['city'] ?? null, 'country' => $seller['country'] ?? null],
+                $iban,
+                $document->getGrossMinor(),
+                $document->getCurrency(),
+                [
+                    'name' => (string) (($billing['recipient'] ?? null) ?? ($customer['name'] ?? '')),
+                    'street' => $billing['addressLine1'] ?? null,
+                    'postalCode' => $billing['zip'] ?? null,
+                    'town' => $billing['city'] ?? null,
+                    'country' => $billing['country'] ?? null,
+                ],
+                // A draft has no number yet; its preview bill carries a placeholder reference.
+                $reference !== '' ? $reference : '0',
+            );
+            if ($bill !== null) {
+                return ['swiss' => $bill + ['qr' => SwissQrBill::svg($bill['payload'])]];
+            }
+            // No valid bill (e.g. incomplete address): fall through; a CH IBAN in EUR still gets the EPC code.
+        }
+
         $payload = EpcQrCode::payload($name, $iban, $seller['bic'] ?? null, $document->getGrossMinor(), $document->getCurrency(), $reference);
         if ($payload === null) {
             return null;

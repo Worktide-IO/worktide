@@ -77,3 +77,16 @@ pay:
   reference: Reference
   prepaid: 'Already paid on %date%. Please do not transfer again.'
   prepaid_via: 'Already paid on %date% via %via%. Please do not transfer again.'
+qrbill:
+  see_payment_part: 'Please use the QR payment part on the last page for payment.'
+  separate: 'Separate before paying in'
+  receipt: 'Receipt'
+  payment_part: 'Payment part'
+  account: 'Account / Payable to'
+  reference: 'Reference'
+  additional: 'Additional information'
+  payable_by: 'Payable by'
+  payable_by_blank: 'Payable by (name/address)'
+  currency: 'Currency'
+  amount: 'Amount'
+  acceptance: 'Acceptance point'

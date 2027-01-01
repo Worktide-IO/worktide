@@ -489,6 +489,7 @@ final class SalesDocumentsTest extends WebTestCase
         self::assertStringContainsString('<svg', $fake->lastHtml);
         self::assertStringContainsString('DE89 3704 0044 0532 0130 00', $fake->lastHtml);
         self::assertStringContainsString('Fällig am', $fake->lastHtml);
+        self::assertNull($fake->lastAppendix, 'a German account gets the EPC code, not the Swiss QR-bill');
 
         // Quote: no QR code even with a company IBAN.
         $this->apiGet($this->quoteWithLine($ctx) . '/pdf', $this->jwt($ctx['admin']));
@@ -513,6 +514,44 @@ final class SalesDocumentsTest extends WebTestCase
 
         $this->apiPatch($paid, $this->jwt($ctx['admin']), ['prepaidVia' => 'bar']);
         self::assertSame(409, $this->responseStatus(), 'frozen after posting');
+    }
+
+    public function testSwissAccountGetsTheQrBillAsLastPage(): void
+    {
+        $ctx = $this->seed();
+        $fake = self::getContainer()->get(FakePdfRenderer::class);
+        $profile = $this->em->getRepository(CompanyProfile::class)->findOneBy(['workspace' => $this->managed($ctx['ws'])]);
+        // A German company with a Swiss account: the bill depends on the account, not the seat.
+        $profile->setIban('CH93 0076 2011 6238 5295 7');
+        $this->em->flush();
+
+        $quote = $this->quoteWithLine($ctx);
+        $this->action($ctx['admin'], $quote, 'post');
+        self::assertSame(200, $this->responseStatus(), 'quote: ' . $this->rawBody());
+        $invoice = $this->convert($ctx['admin'], $quote, 'invoice');
+        $this->action($ctx['admin'], $invoice, 'post');
+        self::assertSame(200, $this->responseStatus(), $invoice . ' ' . $this->rawBody());
+        $number = (string) $this->reload($invoice)->getNumber();
+        $this->apiGet($invoice . '/pdf', $this->jwt($this->managed($ctx['admin'])));
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+
+        self::assertNotNull($fake->lastAppendix, 'the QR-bill is rendered as its own page');
+        self::assertStringContainsString('Zahlteil', $fake->lastAppendix);
+        self::assertStringContainsString('Empfangsschein', $fake->lastAppendix);
+        self::assertStringContainsString('CH93 0076 2011 6238 5295 7', $fake->lastAppendix);
+        // Ordinary IBAN → ISO 11649 creditor reference from the invoice number, printed in blocks of four.
+        $reference = \App\Erp\Pdf\SwissQrBill::creditorReference($number);
+        self::assertNotNull($reference);
+        self::assertStringContainsString(trim(chunk_split($reference, 4, ' ')), $fake->lastAppendix);
+        self::assertStringContainsString('<svg', $fake->lastAppendix);
+        self::assertStringContainsString('QR-Zahlteil auf der letzten Seite', $fake->lastHtml);
+        self::assertStringNotContainsString('<svg', $fake->lastHtml, 'no EPC code next to the QR-bill');
+
+        $paid = $this->convert($ctx['admin'], $this->postedQuote($ctx), 'invoice');
+        $this->apiPatch($paid, $this->jwt($this->managed($ctx['admin'])), ['prepaidAt' => (new \DateTimeImmutable('yesterday'))->format('Y-m-d')]);
+        $this->action($ctx['admin'], $paid, 'post');
+        $this->apiGet($paid . '/pdf', $this->jwt($this->managed($ctx['admin'])));
+        self::assertNull($fake->lastAppendix, 'no payment part for a paid invoice');
     }
 
     public function testAdvancePaymentRules(): void

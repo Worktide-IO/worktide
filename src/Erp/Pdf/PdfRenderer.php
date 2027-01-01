@@ -11,10 +11,12 @@ namespace App\Erp\Pdf;
 interface PdfRenderer
 {
     /**
-     * @param string|null $footerHtml printed in the bottom page margin of every page; its own
-     *                                complete page with inline styles
+     * @param string|null $footerHtml   printed in the bottom page margin of every page; its own
+     *                                  complete page with inline styles
+     * @param string|null $appendixHtml pages appended after the document, without the footer
+     *                                  and outside its page count (the Swiss QR-bill)
      *
      * @throws PdfUnavailableException when no renderer is configured or it fails
      */
-    public function render(string $html, ?string $footerHtml = null): string;
+    public function render(string $html, ?string $footerHtml = null, ?string $appendixHtml = null): string;
 }

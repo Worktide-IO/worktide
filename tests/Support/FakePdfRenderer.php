@@ -12,10 +12,11 @@ final class FakePdfRenderer implements PdfRenderer
 {
     public ?string $lastHtml = null;
     public ?string $lastFooter = null;
+    public ?string $lastAppendix = null;
     public int $calls = 0;
     public bool $unavailable = false;
 
-    public function render(string $html, ?string $footerHtml = null): string
+    public function render(string $html, ?string $footerHtml = null, ?string $appendixHtml = null): string
     {
         if ($this->unavailable) {
             throw new PdfUnavailableException('Renderer switched off in the test.');
@@ -23,6 +24,7 @@ final class FakePdfRenderer implements PdfRenderer
         ++$this->calls;
         $this->lastHtml = $html;
         $this->lastFooter = $footerHtml;
+        $this->lastAppendix = $appendixHtml;
 
         return self::minimalPdf('fake ' . hash('sha256', $html));
     }
