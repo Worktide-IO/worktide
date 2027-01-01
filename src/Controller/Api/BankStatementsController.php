@@ -134,7 +134,7 @@ final class BankStatementsController
 
         return new JsonResponse([
             'items' => array_map(static fn (BankTransaction $t) => [
-                'transaction' => '/v1/bank_transactions/' . $t->getId()->toRfc4122(),
+                'transaction' => self::transaction($t),
                 'suggestion' => $suggestions[$t->getId()->toRfc4122()] ?? null,
             ], $transactions),
         ]);
@@ -208,6 +208,26 @@ final class BankStatementsController
         }
 
         return new JsonResponse(['transaction' => '/v1/bank_transactions/' . $t->getId()->toRfc4122(), 'state' => $t->getState()]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function transaction(BankTransaction $t): array
+    {
+        return [
+            '@id' => '/v1/bank_transactions/' . $t->getId()->toRfc4122(),
+            'id' => $t->getId()->toRfc4122(),
+            'statement' => '/v1/bank_statements/' . $t->getStatement()->getId()->toRfc4122(),
+            'bookingDate' => $t->getBookingDate()->format('Y-m-d'),
+            'valueDate' => $t->getValueDate()?->format('Y-m-d'),
+            'amountMinor' => $t->getAmountMinor(),
+            'currency' => $t->getCurrency(),
+            'counterpartyName' => $t->getCounterpartyName(),
+            'counterpartyIban' => $t->getCounterpartyIban(),
+            'remittance' => $t->getRemittance(),
+            'reference' => $t->getReference(),
+            'endToEndId' => $t->getEndToEndId(),
+            'state' => $t->getState(),
+        ];
     }
 
     private function workspace(mixed $raw): Workspace

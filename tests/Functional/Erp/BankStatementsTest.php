@@ -323,9 +323,7 @@ final class BankStatementsTest extends WebTestCase
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
         $out = [];
         foreach ($this->jsonBody()['items'] as $item) {
-            $this->em->clear();
-            $t = $this->em->find(BankTransaction::class, basename($item['transaction']));
-            $out[(string) $t->getEndToEndId()] = $item['suggestion'];
+            $out[(string) $item['transaction']['endToEndId']] = $item['suggestion'];
         }
 
         return $out;
