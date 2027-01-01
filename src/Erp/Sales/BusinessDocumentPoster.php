@@ -12,6 +12,7 @@ use App\Erp\Billing\BilledTimeEntries;
 use App\Erp\Dunning\DunningState;
 use App\Erp\Payments\ReceivableLedger;
 use App\Erp\EInvoice\EInvoicePolicy;
+use App\Erp\Inventory\DocumentStock;
 use App\Erp\NumberAllocator;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -19,7 +20,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * Posts a draft (erp-plan 2.3): checks it is complete, allocates the number
  * in the same transaction, copies seller, customer and payment term into the
  * document, recalculates it one last time, stores the content hash. After
- * that PostedBusinessDocumentGuard keeps it as it is.
+ * that PostedBusinessDocumentGuard keeps it as it is. Goods on delivery
+ * notes and invoices leave the warehouse in the same transaction.
  */
 final class BusinessDocumentPoster
 {
@@ -32,6 +34,7 @@ final class BusinessDocumentPoster
         private readonly BilledTimeEntries $billedTime,
         private readonly ReceivableLedger $receivables,
         private readonly DunningState $dunning,
+        private readonly DocumentStock $stock,
     ) {}
 
     /** @throws DocumentRuleException */
@@ -53,6 +56,9 @@ final class BusinessDocumentPoster
             $this->dunning->refreshSnapshot($document, ['level' => (int) ($snapshot['level'] ?? 0), 'levelName' => (string) ($snapshot['levelName'] ?? '')]);
         }
 
+        // Delivery notes and invoices for goods book them out (E5c); not below zero.
+        $this->stock->assertPostable($document);
+
         $this->em->wrapInTransaction(function () use ($document, $seller, $by): void {
             $this->calculator->recalculate($document, $document->getLines());
 
@@ -73,6 +79,7 @@ final class BusinessDocumentPoster
             );
             $document->sealWith($this->hasher->hash($document));
             $this->em->flush();
+            $this->stock->book($document, $by);
             if ($document->getType() === BusinessDocumentType::Invoice) {
                 $this->billedTime->markBilled($document);
             }

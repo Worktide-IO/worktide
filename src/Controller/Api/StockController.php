@@ -11,11 +11,13 @@ use App\Entity\StockMovement;
 use App\Entity\User;
 use App\Entity\Warehouse;
 use App\Entity\Workspace;
+use App\Erp\Inventory\DocumentStock;
 use App\Erp\Inventory\StockBooking;
 use App\Erp\Inventory\StockLedger;
 use App\Erp\Sales\DocumentRuleException;
 use App\Module\ModuleRegistry;
 use App\Security\Voter\WorktidePermission;
+use Brick\Math\BigDecimal;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -35,8 +37,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * POST /v1/stock_movements  {workspace, product, warehouse?, quantity, reason: receipt|return|adjustment, note?, bookedOn?}
  *      receipts and returns take a positive quantity; a correction is signed.
  * POST /v1/stock_transfers  {workspace, product, from, to, quantity, note?, bookedOn?}
- * GET  /v1/stock_overview?workspace=…&q=&page=&itemsPerPage=
- *      tracked articles with their level per warehouse and in total.
+ * GET  /v1/stock_overview?workspace=…&q=&product=&page=&itemsPerPage=
+ *      tracked articles with their level per warehouse, in total, reserved
+ *      by posted orders (E5c) and available.
  *
  * Unknown workspace, no access or module off → 404; missing capability → 403
  * (inventory.book for receipts, returns and transfers, inventory.adjust for
@@ -49,6 +52,7 @@ final class StockController
         private readonly Security $security,
         private readonly ModuleRegistry $modules,
         private readonly StockLedger $ledger,
+        private readonly DocumentStock $documents,
         private readonly TranslatorInterface $translator,
     ) {}
 
@@ -163,12 +167,18 @@ final class StockController
             $where .= ' AND (p.name LIKE :q OR p.sku LIKE :q)';
             $params['q'] = '%'.addcslashes($q, '%_\\').'%';
         }
+        $only = basename((string) $request->query->get('product', ''));
+        if (Uuid::isValid($only)) {
+            $where .= ' AND p.id = :only';
+            $params['only'] = Uuid::fromString($only)->toBinary();
+        }
         $total = (int) $conn->fetchOne("SELECT COUNT(*) FROM products p WHERE {$where}", $params);
         $rows = $conn->fetchAllAssociative(
             "SELECT p.id, p.name, p.sku, p.unit, p.stock_qty FROM products p WHERE {$where} ORDER BY p.name, p.id LIMIT {$perPage} OFFSET ".(($page - 1) * $perPage),
             $params,
         );
 
+        $reserved = $this->documents->reserved(array_column($rows, 'id'));
         $levels = [];
         if ($rows !== []) {
             foreach ($conn->fetchAllAssociative(
@@ -182,8 +192,10 @@ final class StockController
 
         return new JsonResponse([
             'totalItems' => $total,
-            'member' => array_map(static function (array $r) use ($levels): array {
+            'member' => array_map(static function (array $r) use ($levels, $reserved): array {
                 $id = Uuid::fromBinary($r['id'])->toRfc4122();
+                $stock = BigDecimal::of($r['stock_qty'] ?? '0');
+                $held = BigDecimal::of($reserved[$r['id']] ?? '0');
 
                 return [
                     'product' => '/v1/products/'.$id,
@@ -192,6 +204,9 @@ final class StockController
                     'sku' => $r['sku'],
                     'unit' => $r['unit'],
                     'total' => $r['stock_qty'] ?? '0.0000',
+                    'reserved' => StockLedger::format($held),
+                    // May be negative: more ordered than in stock (back order).
+                    'available' => StockLedger::format($stock->minus($held)),
                     'levels' => (object) ($levels[$r['id']] ?? []),
                 ];
             }, $rows),

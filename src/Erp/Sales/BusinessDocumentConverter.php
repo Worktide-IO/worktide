@@ -56,6 +56,7 @@ final class BusinessDocumentConverter
             ->setProject($source->getProject())
             ->setCurrency($source->getCurrency())
             ->setPaymentTerm($source->getPaymentTerm())
+            ->setWarehouse($source->getWarehouse())
             ->setBillingAddress($source->getBillingAddress())
             ->setShippingAddress($source->getShippingAddress())
             ->setSubject($source->getSubject())

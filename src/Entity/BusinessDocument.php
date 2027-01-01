@@ -174,6 +174,15 @@ class BusinessDocument
     private ?PaymentTerm $paymentTerm = null;
 
     /**
+     * Where the goods leave from (E5c): a delivery note, or an invoice for
+     * goods not delivered on a delivery note, books its tracked articles out
+     * of this warehouse when posted. Empty: the default warehouse.
+     */
+    #[ORM\ManyToOne(targetEntity: Warehouse::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?Warehouse $warehouse = null;
+
+    /**
      * Address block as printed: recipient, attention, addressLine1/2, zip,
      * city, country. Taken from the customer when created; editable in the
      * draft; frozen when posted.
@@ -383,6 +392,9 @@ class BusinessDocument
         if ($this->paymentTerm !== null && $this->paymentTerm->getWorkspace() !== $ws) {
             $context->buildViolation('This payment term belongs to another workspace.')->atPath('paymentTerm')->addViolation();
         }
+        if ($this->warehouse !== null && $this->warehouse->getWorkspace() !== $ws) {
+            $context->buildViolation('This warehouse belongs to another workspace.')->atPath('warehouse')->addViolation();
+        }
         if ($this->servicePeriodStart !== null && ($this->serviceDate === null || $this->servicePeriodStart > $this->serviceDate)) {
             $context->buildViolation('The service period needs an end on or after its start.')->atPath('servicePeriodStart')->addViolation();
         }
@@ -446,6 +458,8 @@ class BusinessDocument
     public function getCurrency(): string { return $this->currency ?? 'EUR'; }
     public function hasCurrency(): bool { return $this->currency !== null; }
     public function setCurrency(string $c): self { $this->currency = strtoupper(trim($c)); return $this; }
+    public function getWarehouse(): ?Warehouse { return $this->warehouse; }
+    public function setWarehouse(?Warehouse $w): self { $this->warehouse = $w; return $this; }
     public function getPaymentTerm(): ?PaymentTerm { return $this->paymentTerm; }
     public function setPaymentTerm(?PaymentTerm $t): self { $this->paymentTerm = $t; return $this; }
     /** @return array<string, string|null>|null */

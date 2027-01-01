@@ -13,6 +13,7 @@ use App\Entity\PaymentAllocation;
 use App\Erp\Billing\BilledTimeEntries;
 use App\Erp\Dunning\DunningState;
 use App\Erp\Payments\ReceivableLedger;
+use App\Erp\Inventory\DocumentStock;
 use Brick\Math\BigDecimal;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -38,6 +39,7 @@ final class BusinessDocumentCanceller
         private readonly BilledTimeEntries $billedTime,
         private readonly ReceivableLedger $receivables,
         private readonly DunningState $dunning,
+        private readonly DocumentStock $stock,
     ) {}
 
     /**
@@ -69,9 +71,12 @@ final class BusinessDocumentCanceller
             if ($followUps > 0) {
                 throw new DocumentRuleException('Cancel the documents created from it first.', conflict: true);
             }
-            $this->em->wrapInTransaction(function () use ($document): void {
+            // A cancelled delivery note puts its goods back (E5c).
+            $this->stock->assertReversible($document);
+            $this->em->wrapInTransaction(function () use ($document, $by): void {
                 $document->markCancelled(new \DateTimeImmutable());
                 $this->em->flush();
+                $this->stock->reverse($document, $by);
                 if ($document->getType() === T::DunningNotice && $document->getSource() !== null) {
                     // Its fee is no longer owed, and the invoice drops back to the level before.
                     $this->receivables->recompute($document);
@@ -82,6 +87,9 @@ final class BusinessDocumentCanceller
 
             return null;
         }
+
+        // Goods an invoice booked out go back with its cancellation (E5c).
+        $this->stock->assertReversible($document);
 
         return $this->em->wrapInTransaction(function () use ($document, $by): BusinessDocument {
             $storno = (new BusinessDocument())
@@ -115,6 +123,7 @@ final class BusinessDocumentCanceller
             $this->poster->post($storno, $by);
             $document->markCancelled(new \DateTimeImmutable());
             $this->em->flush();
+            $this->stock->reverse($document, $by);
             // The time is open again; the cancelled invoice's subscription
             // periods no longer count as billed (BillingPlanner).
             if ($document->getType() === T::Invoice) {
