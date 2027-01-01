@@ -1,0 +1,406 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Erp;
+
+use App\Entity\BusinessDocument;
+use App\Entity\BusinessDocumentLine;
+use App\Entity\CompanyProfile;
+use App\Entity\Customer;
+use App\Entity\Enum\BusinessDocumentStatus;
+use App\Entity\Enum\WorkspaceMemberRole;
+use App\Entity\Enum\WorkspaceModuleCode;
+use App\Entity\PaymentTerm;
+use App\Entity\TaxCode;
+use App\Entity\User;
+use App\Entity\Workspace;
+use App\Entity\WorkspaceModule;
+use App\Erp\Sales\BusinessDocumentHasher;
+use App\Tests\Support\TenantFixtureTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * ERP E1 — sales documents: drafting, totals, posting (GoBD), the document
+ * chain with open quantities, cancelling, tax suggestions, access.
+ */
+final class SalesDocumentsTest extends WebTestCase
+{
+    use TenantFixtureTrait;
+
+    protected function setUp(): void
+    {
+        $this->bootTenant();
+    }
+
+    public function testDraftTotalsAndDefaultsFromTheCustomer(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->createDocument($ctx['member'], $ctx, 'quote');
+        $this->addLine($ctx['member'], $doc, ['name' => 'Regentonne', 'quantity' => '3', 'unitPriceNet' => '19.99', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->addLine($ctx['member'], $doc, ['lineType' => 'text', 'name' => 'Zubehör', 'position' => 1]);
+        $this->addLine($ctx['member'], $doc, ['name' => 'Deckel', 'quantity' => '1', 'unitPriceNet' => '10', 'discountPercent' => '10', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19'), 'position' => 2]);
+
+        $this->apiGet($doc, $this->jwt($ctx['member']));
+        $body = $this->jsonBody();
+        self::assertSame('draft', $body['status']);
+        self::assertNull($body['number']);
+        self::assertSame('EUR', $body['currency']);
+        self::assertSame('Hauptstraße 1', $body['billingAddress']['addressLine1'], 'address taken from the customer');
+        // 3 × 19.99 = 59.97; 10 − 10 % = 9.00; net 68.97; 19 % once on the sum = 13.10 (13.1043)
+        self::assertSame([6897, 1310, 8207], [$body['netMinor'], $body['taxMinor'], $body['grossMinor']]);
+        self::assertEquals([['category' => 'standard', 'ratePercent' => '19.00', 'netMinor' => 6897, 'taxMinor' => 1310]], $body['taxBreakdown']);
+        self::assertIsString($body['paymentTerm'] ?? null, 'payment term taken from the customer');
+    }
+
+    public function testPostingNumbersAndFreezesTheDocument(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->quoteWithLine($ctx);
+        $lineIri = $this->firstLineIri($ctx, $doc);
+
+        $this->action($ctx['admin'], $doc, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        self::assertMatchesRegularExpression('/^AN-\d{4}-00001$/', $this->jsonBody()['number']);
+
+        $entity = $this->reload($doc);
+        self::assertSame(BusinessDocumentStatus::Posted, $entity->getStatus());
+        self::assertSame(self::getContainer()->get(BusinessDocumentHasher::class)->hash($entity), $entity->getContentHash(), 'hash matches the stored content');
+        self::assertSame('Muster GmbH', $entity->getSellerSnapshot()['legalName']);
+
+        $this->apiPatch($doc, $this->jwt($ctx['admin']), ['subject' => 'geändert']);
+        self::assertSame(409, $this->responseStatus(), 'document frozen');
+        $this->apiPatch($lineIri, $this->jwt($ctx['admin']), ['quantity' => '5']);
+        self::assertSame(409, $this->responseStatus(), 'line frozen');
+        $this->addLine($ctx['admin'], $doc, ['name' => 'Nachtrag', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        self::assertSame(409, $this->responseStatus(), 'no new lines');
+        $this->apiRequest('DELETE', $lineIri, $this->jwt($ctx['admin']));
+        self::assertSame(409, $this->responseStatus());
+        $this->apiRequest('DELETE', $doc, $this->jwt($ctx['admin']));
+        self::assertSame(409, $this->responseStatus(), 'posted documents are never deleted');
+
+        $this->action($ctx['admin'], $doc, 'post');
+        self::assertSame(409, $this->responseStatus());
+    }
+
+    public function testPostingNeedsCompanyProfileItemsAndOwnCountryCodes(): void
+    {
+        $ctx = $this->seed(withProfile: false);
+        $doc = $this->quoteWithLine($ctx);
+        $this->action($ctx['admin'], $doc, 'post');
+        self::assertSame(422, $this->responseStatus());
+        self::assertStringContainsString('Firmenprofil', $this->jsonBody()['detail'], 'message in the user\'s language');
+
+        $this->profile($ctx['ws']);
+        $empty = $this->createDocument($ctx['admin'], $ctx, 'quote');
+        $this->action($ctx['admin'], $empty, 'post');
+        self::assertSame(422, $this->responseStatus(), 'no item lines');
+
+        $foreign = $this->createDocument($ctx['admin'], $ctx, 'quote');
+        $this->addLine($ctx['admin'], $foreign, ['name' => 'X', 'unitPriceNet' => '1', 'taxCode' => $this->taxIri($ctx['ws'], 'AT-20')]);
+        $this->action($ctx['admin'], $foreign, 'post');
+        self::assertSame(422, $this->responseStatus(), 'AT code on a German seller\'s document');
+        self::assertStringContainsString('AT-20', $this->jsonBody()['detail']);
+    }
+
+    public function testInvoiceDueDateAndAddressRule(): void
+    {
+        $ctx = $this->seed();
+        $invoice = $this->createDocument($ctx['admin'], $ctx, 'invoice', ['documentDate' => '2027-01-10']);
+        $this->addLine($ctx['admin'], $invoice, ['name' => 'Beratung', 'quantity' => '2', 'unit' => 'HUR', 'unitPriceNet' => '95', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->action($ctx['admin'], $invoice, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        self::assertSame('2027-01-24', $this->reload($invoice)->getDueDate()?->format('Y-m-d'), '14 days net from the payment term');
+
+        $noAddress = $this->createDocument($ctx['admin'], $ctx, 'invoice', ['billingAddress' => ['recipient' => 'Kunde', 'country' => 'DE']]);
+        $this->addLine($ctx['admin'], $noAddress, ['name' => 'X', 'unitPriceNet' => '1', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->action($ctx['admin'], $noAddress, 'post');
+        self::assertSame(422, $this->responseStatus());
+    }
+
+    public function testChainTakesOverOnlyOpenQuantities(): void
+    {
+        $ctx = $this->seed();
+        $quote = $this->quoteWithLine($ctx, quantity: '3');
+        $this->action($ctx['admin'], $quote, 'post');
+
+        $order = $this->convert($ctx['admin'], $quote, 'order');
+        self::assertSame(201, $this->responseStatus(), $this->rawBody());
+        $this->action($ctx['admin'], $order, 'post');
+
+        $invoice = $this->convert($ctx['member'], $order, 'invoice');
+        self::assertSame(201, $this->responseStatus());
+        $invoiceLine = $this->reload($invoice)->getLines()->first();
+        self::assertSame('3.0000', $invoiceLine->getQuantity());
+        self::assertNotNull($invoiceLine->getSourceLine());
+
+        $this->convert($ctx['member'], $order, 'invoice');
+        self::assertSame(409, $this->responseStatus(), 'the draft already takes everything');
+
+        // Invoice only 1 of 3, post it; the next invoice gets the remaining 2.
+        $this->apiPatch('/v1/business_document_lines/' . $invoiceLine->getId()->toRfc4122(), $this->jwt($ctx['member']), ['quantity' => '1']);
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        $this->action($ctx['admin'], $invoice, 'post');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+
+        $second = $this->convert($ctx['member'], $order, 'invoice');
+        self::assertSame(201, $this->responseStatus());
+        self::assertSame('2.0000', $this->reload($second)->getLines()->first()->getQuantity());
+
+        // Deleting that draft frees the quantity again.
+        $this->apiRequest('DELETE', $second, $this->jwt($ctx['member']));
+        self::assertSame(204, $this->responseStatus(), $this->rawBody());
+        $this->convert($ctx['member'], $order, 'invoice');
+        self::assertSame(201, $this->responseStatus());
+
+        $this->convert($ctx['member'], $quote, 'credit_note');
+        self::assertSame(422, $this->responseStatus(), 'quote → credit note is not a transition');
+        $draft = $this->createDocument($ctx['member'], $ctx, 'order');
+        $this->convert($ctx['member'], $draft, 'invoice');
+        self::assertSame(409, $this->responseStatus(), 'drafts are not converted');
+    }
+
+    public function testCancellingAnInvoicePostsAMirroredCancellation(): void
+    {
+        $ctx = $this->seed();
+        $invoice = $this->createDocument($ctx['admin'], $ctx, 'invoice');
+        $this->addLine($ctx['admin'], $invoice, ['name' => 'Beratung', 'quantity' => '2', 'unitPriceNet' => '100', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->action($ctx['admin'], $invoice, 'post');
+
+        // The rate changes after posting; the cancellation must still mirror 19 %.
+        $code = $this->em->getRepository(TaxCode::class)->findOneBy(['workspace' => $this->managed($ctx['ws']), 'code' => 'DE-19']);
+        $code->setRatePercent('16.00');
+        $this->em->flush();
+
+        $this->action($ctx['admin'], $invoice, 'cancel');
+        self::assertSame(200, $this->responseStatus(), $this->rawBody());
+        $body = $this->jsonBody();
+        self::assertSame('cancelled', $body['document']['status']);
+        self::assertMatchesRegularExpression('/^ST-\d{4}-00001$/', $body['cancellation']['number']);
+        self::assertSame(-23800, $body['cancellation']['grossMinor']);
+
+        $storno = $this->em->find(BusinessDocument::class, $body['cancellation']['id']);
+        self::assertSame($this->reload($invoice)->getId()->toRfc4122(), $storno->getCorrects()?->getId()->toRfc4122());
+        self::assertSame('-2.0000', $storno->getLines()->first()->getQuantity());
+        self::assertSame('19.00', $storno->getLines()->first()->getTaxRatePercent());
+
+        $this->action($ctx['admin'], $invoice, 'cancel');
+        self::assertSame(409, $this->responseStatus(), 'already cancelled');
+        $this->action($ctx['admin'], $body['cancellation']['@id'], 'cancel');
+        self::assertSame(409, $this->responseStatus(), 'a cancellation is final');
+    }
+
+    public function testOrderWithPostedInvoiceCannotBeCancelled(): void
+    {
+        $ctx = $this->seed();
+        $order = $this->createDocument($ctx['admin'], $ctx, 'order');
+        $this->addLine($ctx['admin'], $order, ['name' => 'X', 'unitPriceNet' => '10', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        $this->action($ctx['admin'], $order, 'post');
+        $invoice = $this->convert($ctx['admin'], $order, 'invoice');
+        $this->action($ctx['admin'], $invoice, 'post');
+
+        $this->action($ctx['admin'], $order, 'cancel');
+        self::assertSame(409, $this->responseStatus());
+        $this->action($ctx['admin'], $invoice, 'cancel');
+        self::assertSame(200, $this->responseStatus());
+        $this->action($ctx['admin'], $order, 'cancel');
+        self::assertSame(200, $this->responseStatus(), 'after the invoice is cancelled');
+        self::assertNull($this->jsonBody()['cancellation'], 'an order is only marked');
+    }
+
+    public function testTaxSuggestionsFollowTheCustomer(): void
+    {
+        $ctx = $this->seed();
+        $domestic = $this->createDocument($ctx['admin'], $ctx, 'quote');
+        $this->apiGet($domestic . '/tax_suggestions', $this->jwt($ctx['admin']));
+        self::assertSame('domestic', $this->jsonBody()['treatment']);
+        self::assertSame($this->taxIri($ctx['ws'], 'DE-19'), $this->jsonBody()['taxCodes'][0]);
+        self::assertSame(['order', 'invoice'], $this->jsonBody()['convertInto']);
+
+        $at = $this->customer($ctx['ws'], 'Wien GmbH', 'AT', 'ATU13585627');
+        $eu = $this->createDocument($ctx['admin'], $ctx, 'quote', ['customer' => '/v1/customers/' . $at->getId()->toRfc4122()]);
+        $this->apiGet($eu . '/tax_suggestions', $this->jwt($ctx['admin']));
+        self::assertSame('eu_business', $this->jsonBody()['treatment']);
+        self::assertSame([$this->taxIri($ctx['ws'], 'DE-IGL'), $this->taxIri($ctx['ws'], 'DE-RC')], $this->jsonBody()['taxCodes']);
+
+        $ch = $this->customer($ctx['ws'], 'Zürich AG', 'CH', null);
+        $export = $this->createDocument($ctx['admin'], $ctx, 'quote', ['customer' => '/v1/customers/' . $ch->getId()->toRfc4122()]);
+        $this->apiGet($export . '/tax_suggestions', $this->jwt($ctx['admin']));
+        self::assertSame('export', $this->jsonBody()['treatment']);
+        self::assertSame([$this->taxIri($ctx['ws'], 'DE-EXPORT')], $this->jsonBody()['taxCodes']);
+    }
+
+    public function testAccessAndTenantBoundaries(): void
+    {
+        $ctx = $this->seed();
+        $doc = $this->quoteWithLine($ctx);
+
+        $this->action($ctx['member'], $doc, 'post');
+        self::assertSame(403, $this->responseStatus(), 'members draft, they do not post');
+
+        $guest = $this->makeUser('guest-' . uniqid() . '@example.test');
+        $this->makeMember($guest, $this->managed($ctx['ws']), WorkspaceMemberRole::Guest);
+        $this->em->flush();
+        $this->createDocument($guest, $ctx, 'quote');
+        self::assertSame(403, $this->responseStatus());
+
+        $other = $this->seed();
+        $this->apiGet($doc, $this->jwt($other['owner']));
+        self::assertSame(404, $this->responseStatus());
+        $this->action($other['owner'], $doc, 'post');
+        self::assertSame(404, $this->responseStatus());
+
+        // Foreign references are refused.
+        $this->createDocument($ctx['admin'], $ctx, 'quote', ['customer' => '/v1/customers/' . $other['customer']->getId()->toRfc4122()]);
+        self::assertContains($this->responseStatus(), [400, 422], 'a foreign customer is invisible or refused');
+        $this->addLine($ctx['admin'], $doc, ['name' => 'X', 'unitPriceNet' => '1', 'taxCode' => $this->taxIri($other['ws'], 'DE-19')]);
+        self::assertContains($this->responseStatus(), [400, 422], 'a foreign tax code is invisible or refused');
+
+        // Module off: the documents disappear.
+        $module = $this->em->getRepository(WorkspaceModule::class)->findOneBy(['workspace' => $this->managed($ctx['ws']), 'code' => WorkspaceModuleCode::Sales]);
+        $this->em->remove($module);
+        $this->em->flush();
+        $this->apiGet($doc, $this->jwt($ctx['owner']));
+        self::assertSame(404, $this->responseStatus());
+        $this->action($ctx['owner'], $doc, 'post');
+        self::assertSame(404, $this->responseStatus());
+    }
+
+    public function testMemberOfTwoWorkspacesCannotMixThem(): void
+    {
+        $a = $this->seed();
+        $b = $this->seed();
+        // The admin of A is also owner of B: both customers and tax codes are visible to them.
+        $this->makeMember($this->managed($a['admin']), $this->managed($b['ws']), WorkspaceMemberRole::Owner);
+        $this->em->flush();
+
+        $this->createDocument($a['admin'], $a, 'quote', ['customer' => '/v1/customers/' . $b['customer']->getId()->toRfc4122()]);
+        self::assertSame(422, $this->responseStatus(), 'customer of B on a document of A');
+
+        $doc = $this->createDocument($a['admin'], $a, 'quote');
+        $this->addLine($a['admin'], $doc, ['name' => 'X', 'unitPriceNet' => '1', 'taxCode' => $this->taxIri($b['ws'], 'DE-19')]);
+        self::assertSame(422, $this->responseStatus(), 'tax code of B on a line of A');
+    }
+
+    // --- helpers ------------------------------------------------------------------
+
+    /** @return array{ws: Workspace, owner: User, admin: User, member: User, customer: Customer} */
+    private function seed(bool $withProfile = true): array
+    {
+        $ws = $this->makeWorkspace('erp' . bin2hex(random_bytes(3)));
+        $owner = $this->makeUser('owner-' . uniqid() . '@example.test');
+        $admin = $this->makeUser('admin-' . uniqid() . '@example.test');
+        $member = $this->makeUser('member-' . uniqid() . '@example.test');
+        foreach ([$owner, $admin, $member] as $u) {
+            $u->setPreferredLanguage('de');
+        }
+        $this->makeMember($owner, $ws, WorkspaceMemberRole::Owner);
+        $this->makeMember($admin, $ws, WorkspaceMemberRole::Admin);
+        $this->makeMember($member, $ws, WorkspaceMemberRole::Member);
+        $this->em->flush();
+        $module = (new WorkspaceModule())->setCode(WorkspaceModuleCode::Sales);
+        $module->setWorkspace($ws);
+        $this->em->persist($module);
+        $this->em->flush();
+        if ($withProfile) {
+            $this->profile($ws);
+        }
+        $customer = $this->customer($ws, 'Kunde GmbH', 'DE', null);
+
+        return ['ws' => $ws, 'owner' => $owner, 'admin' => $admin, 'member' => $member, 'customer' => $customer];
+    }
+
+    private function profile(Workspace $ws): void
+    {
+        $p = (new CompanyProfile())
+            ->setLegalName('Muster GmbH')->setAddressLine1('Werkstraße 5')->setZip('64283')->setCity('Darmstadt')
+            ->setCountry('DE')->setTaxNumber('007/123/45678')->setIban('DE89370400440532013000');
+        $p->setWorkspace($this->managed($ws));
+        $this->em->persist($p);
+        $this->em->flush();
+    }
+
+    private function customer(Workspace $ws, string $name, string $country, ?string $vatId): Customer
+    {
+        $ws = $this->managed($ws);
+        $term = $this->em->getRepository(PaymentTerm::class)->findOneBy(['workspace' => $ws, 'code' => 'T14']);
+        if ($term === null) {
+            $term = (new PaymentTerm())->setCode('T14')->setName('14 Tage netto')->setNetDays(14);
+            $term->setWorkspace($ws);
+            $this->em->persist($term);
+        }
+        $c = $this->makeCustomer($ws, $name)->setCountry($country)->setAddressLine1('Hauptstraße 1')->setZip('10115')->setCity('Berlin')->setVatId($vatId)->setPaymentTerm($term);
+        $this->em->flush();
+
+        return $c;
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function createDocument(User $user, array $ctx, string $type, array $extra = []): string
+    {
+        $this->apiRequest('POST', '/v1/business_documents', $this->jwt($this->managed($user)), ['CONTENT_TYPE' => 'application/ld+json'], json_encode(array_merge([
+            'workspace' => '/v1/workspaces/' . $ctx['ws']->getId()->toRfc4122(),
+            'type' => $type,
+            'customer' => '/v1/customers/' . $ctx['customer']->getId()->toRfc4122(),
+        ], $extra), \JSON_THROW_ON_ERROR));
+
+        return $this->responseStatus() === 201 ? $this->jsonBody()['@id'] : '';
+    }
+
+    /** @param array<string, mixed> $line */
+    private function addLine(User $user, string $docIri, array $line): void
+    {
+        $this->apiRequest('POST', '/v1/business_document_lines', $this->jwt($this->managed($user)), ['CONTENT_TYPE' => 'application/ld+json'], json_encode(['document' => $docIri] + $line, \JSON_THROW_ON_ERROR));
+    }
+
+    private function quoteWithLine(array $ctx, string $quantity = '1'): string
+    {
+        $doc = $this->createDocument($ctx['admin'], $ctx, 'quote');
+        $this->addLine($ctx['admin'], $doc, ['name' => 'Regentonne', 'quantity' => $quantity, 'unitPriceNet' => '100', 'taxCode' => $this->taxIri($ctx['ws'], 'DE-19')]);
+        self::assertSame(201, $this->responseStatus(), $this->rawBody());
+
+        return $doc;
+    }
+
+    private function action(User $user, string $docIri, string $action): void
+    {
+        $this->apiRequest('POST', $docIri . '/' . $action, $this->jwt($this->managed($user)), ['CONTENT_TYPE' => 'application/json'], '{}');
+    }
+
+    private function convert(User $user, string $docIri, string $type): string
+    {
+        $this->apiRequest('POST', $docIri . '/convert', $this->jwt($this->managed($user)), ['CONTENT_TYPE' => 'application/json'], json_encode(['type' => $type], \JSON_THROW_ON_ERROR));
+
+        return $this->responseStatus() === 201 ? $this->jsonBody()['@id'] : '';
+    }
+
+    private function firstLineIri(array $ctx, string $docIri): string
+    {
+        return '/v1/business_document_lines/' . $this->reload($docIri)->getLines()->first()->getId()->toRfc4122();
+    }
+
+    private function reload(string $iri): BusinessDocument
+    {
+        $this->em->clear();
+
+        return $this->em->find(BusinessDocument::class, basename($iri));
+    }
+
+    private function taxIri(Workspace $ws, string $code): string
+    {
+        $tax = $this->em->getRepository(TaxCode::class)->findOneBy(['workspace' => $this->managed($ws), 'code' => $code]);
+        self::assertNotNull($tax, $code);
+
+        return '/v1/tax_codes/' . $tax->getId()->toRfc4122();
+    }
+
+    /**
+     * @template T of object
+     * @param T $entity
+     * @return T
+     */
+    private function managed(object $entity): object
+    {
+        return $this->em->contains($entity) ? $entity : $this->em->find($entity::class, $entity->getId());
+    }
+}

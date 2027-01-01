@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Api;
+
+use App\Entity\BusinessDocument;
+use App\Entity\CompanyProfile;
+use App\Entity\Enum\BusinessDocumentType;
+use App\Entity\Enum\Capability;
+use App\Entity\TaxCode;
+use App\Entity\User;
+use App\Erp\Sales\BusinessDocumentCanceller;
+use App\Erp\Sales\BusinessDocumentConverter;
+use App\Erp\Sales\BusinessDocumentPoster;
+use App\Erp\Sales\DocumentRuleException;
+use App\Erp\Sales\TaxDeterminer;
+use App\Security\Voter\WorktidePermission;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+/**
+ * State changes of business documents (erp-plan 2.3):
+ *
+ *   POST /v1/business_documents/{id}/post      draft → posted (number, freeze)   sales_document.post
+ *   POST /v1/business_documents/{id}/convert   {"type": "invoice"} → new draft   sales_document.create
+ *   POST /v1/business_documents/{id}/cancel    posted → cancelled (+ storno)     sales_document.cancel
+ *   GET  /v1/business_documents/{id}/tax_suggestions   treatment + fitting codes
+ *
+ * A document the caller cannot see, or one in a workspace without the sales
+ * module, is 404. Rule violations answer 422 (missing input) or 409 (wrong
+ * state) with a message in the caller's language.
+ */
+final class BusinessDocumentActionsController
+{
+    private const string REQ = '[0-9a-f-]{36}';
+
+    public function __construct(
+        private readonly Security $security,
+        private readonly EntityManagerInterface $em,
+        private readonly BusinessDocumentPoster $poster,
+        private readonly BusinessDocumentConverter $converter,
+        private readonly BusinessDocumentCanceller $canceller,
+        private readonly TaxDeterminer $taxes,
+        private readonly TranslatorInterface $translator,
+    ) {}
+
+    #[Route(path: '/v1/business_documents/{id}/post', name: 'api_business_document_post', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function post(string $id): JsonResponse
+    {
+        $document = $this->document($id, Capability::SalesDocumentPost);
+
+        return $this->run(function () use ($document): JsonResponse {
+            $this->poster->post($document, $this->user());
+
+            return new JsonResponse($this->summary($document));
+        });
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/convert', name: 'api_business_document_convert', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function convert(string $id, Request $request): JsonResponse
+    {
+        $document = $this->document($id, Capability::SalesDocumentCreate);
+        $body = json_decode($request->getContent() ?: '{}', true);
+        $target = \is_array($body) && \is_string($body['type'] ?? null) ? BusinessDocumentType::tryFrom($body['type']) : null;
+        if ($target === null) {
+            return $this->problem(422, 'Choose the type of the new document.');
+        }
+
+        return $this->run(fn (): JsonResponse => new JsonResponse($this->summary($this->converter->convert($document, $target)), 201));
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/cancel', name: 'api_business_document_cancel', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function cancel(string $id): JsonResponse
+    {
+        $document = $this->document($id, Capability::SalesDocumentCancel);
+
+        return $this->run(function () use ($document): JsonResponse {
+            $storno = $this->canceller->cancel($document, $this->user());
+
+            return new JsonResponse([
+                'document' => $this->summary($document),
+                'cancellation' => $storno !== null ? $this->summary($storno) : null,
+            ]);
+        });
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/tax_suggestions', name: 'api_business_document_tax_suggestions', requirements: ['id' => self::REQ], methods: ['GET'])]
+    public function taxSuggestions(string $id): JsonResponse
+    {
+        $document = $this->document($id, null);
+        $seller = $this->em->getRepository(CompanyProfile::class)->findOneBy(['workspace' => $document->getWorkspace()]);
+        if ($seller === null) {
+            return $this->problem(422, 'Fill in the company profile first (name, address, tax number) — it is printed on every document.');
+        }
+
+        return new JsonResponse([
+            'treatment' => $this->taxes->treatment($seller, $document)->value,
+            'taxCodes' => array_map(static fn (TaxCode $c) => '/v1/tax_codes/' . $c->getId()->toRfc4122(), $this->taxes->suggestions($seller, $document)),
+            'convertInto' => array_map(static fn (BusinessDocumentType $t) => $t->value, BusinessDocumentConverter::targetsOf($document->getType())),
+        ]);
+    }
+
+    /** @param callable(): JsonResponse $action */
+    private function run(callable $action): JsonResponse
+    {
+        try {
+            return $action();
+        } catch (DocumentRuleException $e) {
+            return $this->problem($e->conflict ? 409 : 422, $e->getMessage(), $e->parameters);
+        }
+    }
+
+    /** @param array<string, string> $parameters */
+    private function problem(int $status, string $template, array $parameters = []): JsonResponse
+    {
+        return new JsonResponse([
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'status' => $status,
+            'detail' => $this->translator->trans($template, $parameters, 'validators'),
+        ], $status);
+    }
+
+    /** @return array<string, mixed> */
+    private function summary(BusinessDocument $d): array
+    {
+        return [
+            '@id' => '/v1/business_documents/' . $d->getId()->toRfc4122(),
+            'id' => $d->getId()->toRfc4122(),
+            'type' => $d->getType()->value,
+            'status' => $d->getStatus()->value,
+            'number' => $d->getNumber(),
+            'grossMinor' => $d->getGrossMinor(),
+            'currency' => $d->getCurrency(),
+        ];
+    }
+
+    private function document(string $id, ?Capability $capability): BusinessDocument
+    {
+        if (!$this->user() instanceof User) {
+            throw new AccessDeniedHttpException();
+        }
+        $document = $this->em->find(BusinessDocument::class, Uuid::fromString($id));
+        if ($document === null
+            || !$this->security->isGranted(WorktidePermission::VIEW, $document->getWorkspace())
+            || !$this->security->isGranted('module:sales', $document->getWorkspace())) {
+            throw new NotFoundHttpException('Document not found.');
+        }
+        if ($capability !== null && !$this->security->isGranted($capability->value, $document->getWorkspace())) {
+            throw new AccessDeniedHttpException('You are not allowed to do this with documents.');
+        }
+
+        return $document;
+    }
+
+    private function user(): ?User
+    {
+        $user = $this->security->getUser();
+
+        return $user instanceof User ? $user : null;
+    }
+}
