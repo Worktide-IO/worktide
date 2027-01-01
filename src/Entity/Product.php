@@ -33,6 +33,7 @@ use App\Entity\Trait\WorkspaceScopedTrait;
 use App\Repository\ProductRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Brick\Math\BigDecimal;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
@@ -184,6 +185,17 @@ class Product implements TranslatableInterface, TaggableInterface
      */
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $stockTracked = false;
+
+    /**
+     * Mindestbestand (E6): when available stock plus what is on order falls
+     * below it, the reorder proposal suggests buying. Empty: never proposed.
+     */
+    #[ORM\Column(type: 'decimal', precision: 15, scale: 4, nullable: true)]
+    private ?string $reorderPoint = null;
+
+    /** Usual quantity to buy once below the reorder point; empty = fill up to it. */
+    #[ORM\Column(type: 'decimal', precision: 15, scale: 4, nullable: true)]
+    private ?string $reorderQuantity = null;
 
     /** Set by applyStockTotal() so the guard can tell the ledger from any other write. */
     private bool $stockWriteByLedger = false;
@@ -366,6 +378,10 @@ class Product implements TranslatableInterface, TaggableInterface
     public function getStockQty(): ?string { return $this->stockQty; }
 
     public function isStockTracked(): bool { return $this->stockTracked; }
+    public function getReorderPoint(): ?string { return $this->reorderPoint; }
+    public function setReorderPoint(?string $q): self { $q = $q === null ? null : str_replace(',', '.', trim($q)); $this->reorderPoint = $q === '' ? null : $q; return $this; }
+    public function getReorderQuantity(): ?string { return $this->reorderQuantity; }
+    public function setReorderQuantity(?string $q): self { $q = $q === null ? null : str_replace(',', '.', trim($q)); $this->reorderQuantity = $q === '' ? null : $q; return $this; }
     public function setStockTracked(bool $tracked): self { $this->stockTracked = $tracked; return $this; }
 
     /** @internal StockLedger only: the total over all warehouse levels. */
@@ -482,6 +498,11 @@ class Product implements TranslatableInterface, TaggableInterface
     {
         if ($this->gtin !== null && !self::isValidGtin($this->gtin)) {
             $context->buildViolation('This is not a valid GTIN (8, 12, 13 or 14 digits with a correct check digit).')->atPath('gtin')->addViolation();
+        }
+        foreach (['reorderPoint' => $this->reorderPoint, 'reorderQuantity' => $this->reorderQuantity] as $path => $value) {
+            if ($value !== null && (preg_match('/^\d{1,11}(\.\d{1,4})?$/', $value) !== 1 || ($path === 'reorderQuantity' && BigDecimal::of($value)->isZero()))) {
+                $context->buildViolation($path === 'reorderPoint' ? 'Enter zero or more, at most four decimals.' : 'Enter more than zero, at most four decimals.')->atPath($path)->addViolation();
+            }
         }
         if (!isset($this->workspace)) {
             return;

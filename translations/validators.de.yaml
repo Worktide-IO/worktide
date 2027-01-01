@@ -253,3 +253,10 @@
 'Count at least one article before posting.': 'Zähle vor dem Buchen mindestens einen Artikel.'
 'The stocktake is already posted.': 'Die Inventur ist schon gebucht.'
 'Enter the counting day as a date.': 'Gib den Zähltag als Datum ein.'
+# ERP E6a — Lieferantenartikel
+'This supplier is already listed for the article.': 'Dieser Lieferant ist für den Artikel schon eingetragen.'
+'Choose a supplier.': 'Wähle einen Lieferanten.'
+'Mark the partner as supplier first.': 'Markiere den Partner zuerst als Lieferanten.'
+'Enter zero or more, at most four decimals.': 'Gib null oder mehr ein, höchstens vier Nachkommastellen.'
+'Enter more than zero, at most four decimals.': 'Gib mehr als null ein, höchstens vier Nachkommastellen.'
+'This partner supplies {count} articles: remove them from the articles first.': 'Dieser Partner liefert {count} Artikel: entferne ihn dort zuerst als Lieferanten.'
