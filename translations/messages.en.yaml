@@ -264,3 +264,8 @@ notification:
   file_shared: 'A new file was shared with you'
   task_updated: '%ticket% was updated'
   feedback_reply: 'New reply on your feedback %ticket%'
+error:
+  outbound:
+    mailbox_not_allowed: You may not send from this mailbox.
+    mailbox_cannot_send: This mailbox cannot send messages.
+    auto_reply_system_only: Auto-replies are sent by the system only.
