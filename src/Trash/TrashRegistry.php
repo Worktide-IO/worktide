@@ -50,7 +50,7 @@ final class TrashRegistry
         'folder' => [Entity\Folder::class, true],
         'idea' => [Entity\Idea::class, false],
         'industry' => [Entity\Industry::class, false],
-        'lead' => [Entity\Lead::class, false],
+        'lead' => [Entity\Lead::class, true],
         'meeting_type' => [Entity\MeetingType::class, false],
         'newsletter' => [Entity\Newsletter::class, false],
         'newsletter_issue' => [Entity\NewsletterIssue::class, false],
