@@ -20,3 +20,18 @@
 "This tax code already exists.": "Diesen Steuerschlüssel gibt es schon."
 "Use letters, digits and . - _ only.": "Nur Buchstaben, Ziffern und . - _ verwenden."
 "validTo lies before validFrom.": "„Gültig bis“ liegt vor „gültig ab“."
+# Product attributes (E0d)
+'This attribute code already exists.': 'Diesen Code gibt es schon.'
+'Use lowercase letters, digits and _, starting with a letter.': 'Nur Kleinbuchstaben, Ziffern und _, am Anfang ein Buchstabe.'
+'Only select attributes can be variant axes.': 'Nur Auswahl-Attribute können Variantenachse sein.'
+'Only text attributes can have a value per language.': 'Nur Textattribute können je Sprache einen eigenen Wert haben.'
+'Use a locale like "en" or "de-CH" as key.': 'Als Sprache bitte einen Code wie „en“ oder „de-CH“ verwenden.'
+'Translations must be text of at most {{ max }} characters.': 'Übersetzungen dürfen höchstens {{ max }} Zeichen lang sein.'
+'This cannot be changed after creation.': 'Das lässt sich nach dem Anlegen nicht mehr ändern.'
+'The code cannot be changed: ws_commerce and the sales channels map by it.': 'Der Code ist fest: Shop und Verkaufskanäle ordnen darüber zu.'
+'The input type cannot change while {{ count }} value(s) exist.': 'Der Eingabetyp lässt sich nicht ändern, solange {{ count }} Wert(e) gespeichert sind.'
+'Use a colour like #1A2B3C.': 'Bitte eine Farbe wie #1A2B3C angeben.'
+'Only select attributes have options.': 'Nur Auswahl-Attribute haben Optionen.'
+'This attribute is already in the set.': 'Dieses Attribut ist schon im Set.'
+'This attribute belongs to another workspace.': 'Dieses Attribut gehört zu einem anderen Workspace.'
+'An attribute can only move between groups of the same set.': 'Ein Attribut lässt sich nur innerhalb desselben Sets verschieben.'

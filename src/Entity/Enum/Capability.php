@@ -51,7 +51,8 @@ enum Capability: string
     // Only effective in workspaces that have the matching module enabled.
     // Drafting is everyday work; anything that becomes legally binding or
     // touches money and stock corrections is reserved for admins by default.
-    case CatalogManage = 'catalog.manage';                  // articles, attributes, attribute sets, prices
+    case CatalogManage = 'catalog.manage';                  // articles, their attribute values, prices
+    case CatalogManageAttributes = 'catalog.manage_attributes'; // attribute schema: attributes, options, sets (erp-plan 2.7)
     case SalesDocumentCreate = 'sales_document.create';     // quotes, orders, invoices as drafts
     case SalesDocumentPost = 'sales_document.post';         // finalise (book) and send — immutable afterwards (GoBD)
     case SalesDocumentCancel = 'sales_document.cancel';     // cancellation invoices, credit notes
