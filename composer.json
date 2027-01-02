@@ -44,7 +44,7 @@
         "symfony/http-client": "8.2.*",
         "symfony/intl": "8.2.*",
         "symfony/mailer": "8.2.*",
-        "symfony/mercure-bundle": "^0.4.3",
+        "symfony/mercure-bundle": "^0.7.0",
         "symfony/mime": "8.2.*",
         "symfony/monolog-bundle": "^3.0|^4.1",
         "symfony/notifier": "8.2.*",
