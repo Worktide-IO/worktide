@@ -9,7 +9,7 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "anthropic-ai/sdk": "^0.31.0",
+        "anthropic-ai/sdk": "^1.25.0",
         "api-platform/doctrine-orm": "^4.4.13",
         "api-platform/symfony": "^4.4.13",
         "bacon/bacon-qr-code": "^3.0",
