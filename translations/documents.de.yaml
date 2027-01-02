@@ -72,6 +72,7 @@ unit:
   SET: Satz
   PA: Pck.
 page: Seite
+your_sku: 'Ihre Art.-Nr. %sku%'
 mail:
   subject: '%type% %number% – %company%'
   greeting: 'Guten Tag,'

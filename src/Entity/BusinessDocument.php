@@ -313,6 +313,15 @@ class BusinessDocument
     private ?\DateTimeImmutable $cancelledAt = null;
 
     /**
+     * Purchase orders (E6c): closed with a rest that will not come — what
+     * was not received no longer counts as on order and cannot be received.
+     * A bookkeeping mark, not a change of the document; it can be reopened.
+     */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[ApiProperty(writable: false)]
+    private ?\DateTimeImmutable $closedAt = null;
+
+    /**
      * Receivables (erp-plan 2.6, E4): what is still owed on a posted invoice
      * (positive) or owed back on a credit note that corrects no invoice
      * (negative), after payments, credit notes and an advance payment.
@@ -605,6 +614,14 @@ class BusinessDocument
     }
 
     /** @internal BusinessDocumentCanceller */
+    public function getClosedAt(): ?\DateTimeImmutable { return $this->closedAt; }
+
+    /** @internal BusinessDocumentActionsController — null reopens */
+    public function markClosed(?\DateTimeImmutable $at): void
+    {
+        $this->closedAt = $at;
+    }
+
     public function markCancelled(\DateTimeImmutable $at): void
     {
         $this->status = BusinessDocumentStatus::Cancelled;

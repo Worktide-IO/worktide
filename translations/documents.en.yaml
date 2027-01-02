@@ -72,6 +72,7 @@ unit:
   SET: set
   PA: pack
 page: Page
+your_sku: 'Your item no. %sku%'
 mail:
   subject: '%type% %number% – %company%'
   greeting: 'Hello,'

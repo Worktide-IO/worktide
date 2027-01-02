@@ -262,3 +262,14 @@
 'This partner supplies {count} articles: remove them from the articles first.': 'Dieser Partner liefert {count} Artikel: entferne ihn dort zuerst als Lieferanten.'
 # ERP E6b — Bestellung, Wareneingang
 'A goods receipt is created from a purchase order.': 'Einen Wareneingang legst du aus einer Bestellung an.'
+# ERP E6c — Bestellvorschlag, Bestellung abschließen
+'This purchase order is closed; reopen it to receive more.': 'Die Bestellung ist abgeschlossen; öffne sie wieder, um mehr zu empfangen.'
+'Only purchase orders are closed.': 'Abschließen lassen sich nur Bestellungen.'
+'Only an ordered purchase order can be closed or reopened.': 'Abschließen und wieder öffnen lässt sich nur eine bestellte Bestellung.'
+'The purchase order is already closed.': 'Die Bestellung ist schon abgeschlossen.'
+'The purchase order is open.': 'Die Bestellung ist offen.'
+'"{article}" has no supplier: add one on the article.': '„{article}“ hat keinen Lieferanten: trage einen am Artikel ein.'
+'Choose articles of this workspace.': 'Wähle Artikel dieses Workspaces.'
+'Each article only once.': 'Jeden Artikel nur einmal.'
+'Enter a quantity above zero for "{article}".': 'Gib für „{article}“ eine Menge über null ein.'
+'Choose at least one article.': 'Wähle mindestens einen Artikel.'

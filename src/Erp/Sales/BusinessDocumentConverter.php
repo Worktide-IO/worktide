@@ -49,6 +49,9 @@ final class BusinessDocumentConverter
         if (!\in_array($target, self::targetsOf($source->getType()), true)) {
             throw new DocumentRuleException('This document cannot be converted into that type.');
         }
+        if ($source->getClosedAt() !== null) {
+            throw new DocumentRuleException('This purchase order is closed; reopen it to receive more.', conflict: true);
+        }
 
         $taken = $this->takenQuantities($source, $target);
         $draft = (new BusinessDocument())

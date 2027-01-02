@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Entity\BusinessDocument;
 use App\Entity\Channel;
 use App\Entity\CompanyProfile;
+use App\Entity\Enum\BusinessDocumentStatus;
 use App\Entity\Enum\BusinessDocumentType;
 use App\Entity\TaxCode;
 use App\Entity\User;
@@ -106,6 +107,36 @@ final class BusinessDocumentActionsController
                 'cancellation' => $storno !== null ? $this->summary($storno) : null,
             ]);
         });
+    }
+
+    /** Purchase orders (E6c): the rest will not come — no longer on order, no more receipts. */
+    #[Route(path: '/v1/business_documents/{id}/close', name: 'api_business_document_close', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function close(string $id): JsonResponse
+    {
+        return $this->setClosed($this->document($id, 'post'), true);
+    }
+
+    #[Route(path: '/v1/business_documents/{id}/reopen', name: 'api_business_document_reopen', requirements: ['id' => self::REQ], methods: ['POST'])]
+    public function reopen(string $id): JsonResponse
+    {
+        return $this->setClosed($this->document($id, 'post'), false);
+    }
+
+    private function setClosed(BusinessDocument $document, bool $close): JsonResponse
+    {
+        if ($document->getType() !== BusinessDocumentType::PurchaseOrder) {
+            return $this->problem(422, 'Only purchase orders are closed.');
+        }
+        if ($document->getStatus() !== BusinessDocumentStatus::Posted) {
+            return $this->problem(409, 'Only an ordered purchase order can be closed or reopened.');
+        }
+        if (($document->getClosedAt() !== null) === $close) {
+            return $this->problem(409, $close ? 'The purchase order is already closed.' : 'The purchase order is open.');
+        }
+        $document->markClosed($close ? new \DateTimeImmutable() : null);
+        $this->em->flush();
+
+        return new JsonResponse($this->summary($document) + ['closedAt' => $document->getClosedAt()?->format(\DATE_ATOM)]);
     }
 
     #[Route(path: '/v1/business_documents/{id}/tax_suggestions', name: 'api_business_document_tax_suggestions', requirements: ['id' => self::REQ], methods: ['GET'])]

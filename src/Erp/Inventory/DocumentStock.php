@@ -111,8 +111,9 @@ final class DocumentStock
 
     /**
      * Quantity on order per product (binary id → decimal string): per line
-     * of a posted purchase order, ordered minus what posted goods receipts
-     * took from it, never below zero (over-delivery does not count twice).
+     * of a posted, not closed purchase order, ordered minus what posted goods
+     * receipts took from it, never below zero (over-delivery does not count
+     * twice).
      *
      * @param list<string> $productIds binary uuids
      *
@@ -129,7 +130,7 @@ final class DocumentStock
                                WHERE t.source_line_id = l.id AND td.status = 'posted' AND td.type = 'goods_receipt'), 0), 0)) AS on_order
                FROM business_document_lines l
                JOIN business_documents d ON d.id = l.document_id
-              WHERE d.type = 'purchase_order' AND d.status = 'posted' AND l.line_type = 'item' AND l.product_id IN (?)
+              WHERE d.type = 'purchase_order' AND d.status = 'posted' AND d.closed_at IS NULL AND l.line_type = 'item' AND l.product_id IN (?)
               GROUP BY l.product_id",
             [$productIds],
             [ArrayParameterType::BINARY],
