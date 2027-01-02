@@ -39,7 +39,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * POST /v1/stock_transfers  {workspace, product, from, to, quantity, note?, bookedOn?}
  * GET  /v1/stock_overview?workspace=…&q=&product=&page=&itemsPerPage=
  *      tracked articles with their level per warehouse, in total, reserved
- *      by posted orders (E5c) and available.
+ *      by posted orders (E5c), available and on order (E6b).
  *
  * Unknown workspace, no access or module off → 404; missing capability → 403
  * (inventory.book for receipts, returns and transfers, inventory.adjust for
@@ -179,6 +179,7 @@ final class StockController
         );
 
         $reserved = $this->documents->reserved(array_column($rows, 'id'));
+        $onOrder = $this->documents->onOrder(array_column($rows, 'id'));
         $levels = [];
         if ($rows !== []) {
             foreach ($conn->fetchAllAssociative(
@@ -192,7 +193,7 @@ final class StockController
 
         return new JsonResponse([
             'totalItems' => $total,
-            'member' => array_map(static function (array $r) use ($levels, $reserved): array {
+            'member' => array_map(static function (array $r) use ($levels, $reserved, $onOrder): array {
                 $id = Uuid::fromBinary($r['id'])->toRfc4122();
                 $stock = BigDecimal::of($r['stock_qty'] ?? '0');
                 $held = BigDecimal::of($reserved[$r['id']] ?? '0');
@@ -207,6 +208,8 @@ final class StockController
                     'reserved' => StockLedger::format($held),
                     // May be negative: more ordered than in stock (back order).
                     'available' => StockLedger::format($stock->minus($held)),
+                    // Expected from posted purchase orders (E6b).
+                    'onOrder' => StockLedger::format(BigDecimal::of($onOrder[$r['id']] ?? '0')),
                     'levels' => (object) ($levels[$r['id']] ?? []),
                 ];
             }, $rows),

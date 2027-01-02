@@ -182,7 +182,7 @@ final class BusinessDocumentPdf
             'doc' => $document,
             'type' => $document->getType()->value,
             'draft' => $draft,
-            'showPrices' => $document->getType() !== BusinessDocumentType::DeliveryNote,
+            'showPrices' => !\in_array($document->getType(), [BusinessDocumentType::DeliveryNote, BusinessDocumentType::GoodsReceipt], true),
             'seller' => $seller,
             'customer' => $customer,
             'address' => array_values(array_filter([

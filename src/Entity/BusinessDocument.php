@@ -25,6 +25,7 @@ use App\Entity\Trait\AuditableTrait;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
+use App\Module\ModuleByDocumentType;
 use App\Module\RequiresModule;
 use App\Validator\FixedAfterCreate;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -56,7 +57,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Index(name: 'business_document_list_idx', columns: ['workspace_id', 'type', 'status', 'document_date'])]
 #[ORM\Index(name: 'business_document_customer_idx', columns: ['customer_id', 'document_date'])]
 #[ORM\HasLifecycleCallbacks]
-#[RequiresModule(WorkspaceModuleCode::Sales)]
+#[RequiresModule(WorkspaceModuleCode::Sales, WorkspaceModuleCode::Purchasing)]
+#[ModuleByDocumentType('type')]
 #[FixedAfterCreate(fields: ['type'])]
 #[ApiResource(
     shortName: 'BusinessDocument',
@@ -78,16 +80,17 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
             ],
         ),
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
+        // Sales and purchasing documents share the model; the type decides right and module.
         new Post(
             security: "is_granted('ROLE_USER')",
-            securityPostDenormalize: "is_granted('sales_document.create', object.getWorkspace()) and is_granted('module:sales', object.getWorkspace())",
+            securityPostDenormalize: "is_granted(object.writeCapability(), object.getWorkspace()) and is_granted(object.moduleAttribute(), object.getWorkspace())",
         ),
         new Patch(
-            security: "is_granted('sales_document.create', object.getWorkspace())",
-            securityPostDenormalize: "is_granted('sales_document.create', object.getWorkspace())",
+            security: "is_granted(object.writeCapability(), object.getWorkspace())",
+            securityPostDenormalize: "is_granted(object.writeCapability(), object.getWorkspace()) and is_granted(object.moduleAttribute(), object.getWorkspace())",
         ),
         // Drafts only — PostedBusinessDocumentGuard answers 409 for anything posted.
-        new Delete(security: "is_granted('sales_document.create', object.getWorkspace())"),
+        new Delete(security: "is_granted(object.writeCapability(), object.getWorkspace())"),
     ],
     order: ['documentDate' => 'DESC', 'createdAt' => 'DESC'],
 )]
@@ -98,7 +101,13 @@ class BusinessDocument
     use TimestampableTrait;
     use WorkspaceScopedTrait;
 
-    /** Document types this model handles; purchasing types follow with E6. */
+    /** Purchasing (E6b): ordered from a supplier, received into a warehouse. */
+    public const array PURCHASE_TYPES = [
+        BusinessDocumentType::PurchaseOrder,
+        BusinessDocumentType::GoodsReceipt,
+    ];
+
+    /** Document types of the sales module. */
     public const array SALES_TYPES = [
         BusinessDocumentType::Quote,
         BusinessDocumentType::Order,
@@ -365,11 +374,26 @@ class BusinessDocument
         $this->lines = new ArrayCollection();
     }
 
+    /** The right to draft documents of this type (security expressions). */
+    public function writeCapability(): string
+    {
+        return $this->type->capability('create')->value;
+    }
+
+    /** `module:<code>` of the module this type belongs to (security expressions). */
+    public function moduleAttribute(): string
+    {
+        return 'module:' . $this->type->module()->value;
+    }
+
     #[Assert\Callback]
     public function validateDocument(ExecutionContextInterface $context): void
     {
-        if (!\in_array($this->type, self::SALES_TYPES, true)) {
+        if (!\in_array($this->type, self::SALES_TYPES, true) && !\in_array($this->type, self::PURCHASE_TYPES, true)) {
             $context->buildViolation('This document type is not available yet.')->atPath('type')->addViolation();
+        }
+        if ($this->type === BusinessDocumentType::GoodsReceipt && $this->source === null) {
+            $context->buildViolation('A goods receipt is created from a purchase order.')->atPath('type')->addViolation();
         }
         if ($this->status === BusinessDocumentStatus::Draft
             && \in_array($this->type, [BusinessDocumentType::Cancellation], true)
@@ -385,6 +409,8 @@ class BusinessDocument
         }
         if ($this->customer !== null && $this->customer->getWorkspace() !== $ws) {
             $context->buildViolation('This customer belongs to another workspace.')->atPath('customer')->addViolation();
+        } elseif ($this->customer !== null && $this->type->isPurchase() && $this->isDraft() && !$this->customer->isVendor()) {
+            $context->buildViolation('Mark the partner as supplier first.')->atPath('customer')->addViolation();
         }
         if ($this->project !== null && $this->project->getWorkspace() !== $ws) {
             $context->buildViolation('This project belongs to another workspace.')->atPath('project')->addViolation();

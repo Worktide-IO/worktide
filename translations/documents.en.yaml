@@ -24,6 +24,8 @@ type:
   credit_note: Credit note
   cancellation: Cancellation invoice
   dunning_notice: Payment reminder
+  purchase_order: Purchase order
+  goods_receipt: Goods receipt
 number:
   quote: Quote number
   order: Order number
@@ -32,6 +34,8 @@ number:
   credit_note: Credit note number
   cancellation: Cancellation number
   dunning_notice: Reminder number
+  purchase_order: Purchase order number
+  goods_receipt: Goods receipt number
 col:
   pos: Pos.
   description: Description

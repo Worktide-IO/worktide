@@ -36,7 +36,8 @@ final class BusinessDocumentDefaults
             $document->setCurrency($customer->getDefaultCurrency() ?? $company?->getBaseCurrency() ?? 'EUR');
         }
         if ($document->getPaymentTerm() === null && $document->getSource() === null) {
-            $document->setPaymentTerm($customer->getPaymentTerm());
+            // A supplier grants us its own terms.
+            $document->setPaymentTerm($document->getType()->isPurchase() ? $customer->getSupplierPaymentTerm() : $customer->getPaymentTerm());
         }
 
         $addresses = $em->getRepository(PartnerAddress::class)->findBy(['customer' => $customer], ['preferred' => 'DESC']);
@@ -63,7 +64,8 @@ final class BusinessDocumentDefaults
                 'country' => $customer->getCountry(),
             ]);
         }
-        if ($document->getShippingAddress() === null && ($shipping = $pick(PartnerAddressType::Shipping)) !== null) {
+        // Purchases are delivered to us, not to the supplier's shipping address.
+        if ($document->getShippingAddress() === null && !$document->getType()->isPurchase() && ($shipping = $pick(PartnerAddressType::Shipping)) !== null) {
             $document->setShippingAddress(self::fromPartnerAddress($shipping, $name));
         }
     }

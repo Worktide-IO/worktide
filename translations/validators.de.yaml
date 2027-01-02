@@ -260,3 +260,5 @@
 'Enter zero or more, at most four decimals.': 'Gib null oder mehr ein, höchstens vier Nachkommastellen.'
 'Enter more than zero, at most four decimals.': 'Gib mehr als null ein, höchstens vier Nachkommastellen.'
 'This partner supplies {count} articles: remove them from the articles first.': 'Dieser Partner liefert {count} Artikel: entferne ihn dort zuerst als Lieferanten.'
+# ERP E6b — Bestellung, Wareneingang
+'A goods receipt is created from a purchase order.': 'Einen Wareneingang legst du aus einer Bestellung an.'

@@ -8,7 +8,10 @@ use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Extension\QueryItemExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
+use App\Entity\BusinessDocument;
+use App\Entity\Enum\WorkspaceModuleCode;
 use App\Entity\WorkspaceModule;
+use App\Module\ModuleByDocumentType;
 use App\Module\RequiresModule;
 use Doctrine\ORM\QueryBuilder;
 
@@ -59,12 +62,41 @@ final class ModuleScopeExtension implements QueryCollectionExtensionInterface, Q
         $alias = $queryNameGenerator->generateJoinAlias('wsmod');
         $codeParam = $queryNameGenerator->generateParameterName('moduleCode');
 
+        $byType = $this->byDocumentType($resourceClass);
+        if ($byType !== null) {
+            $typeField = $root . '.' . $byType->path;
+            if (str_contains($byType->path, '.')) {
+                [$relation, $field] = explode('.', $byType->path, 2);
+                $join = $queryNameGenerator->generateJoinAlias($relation);
+                $queryBuilder->innerJoin($root . '.' . $relation, $join);
+                $typeField = $join . '.' . $field;
+            }
+            $purchaseParam = $queryNameGenerator->generateParameterName('purchaseTypes');
+            $queryBuilder
+                ->andWhere(\sprintf(
+                    "EXISTS (SELECT 1 FROM %s %s WHERE %s.workspace = %s.workspace AND %s.enabled = true AND %s.code = CASE WHEN %s IN (:%s) THEN '%s' ELSE '%s' END)",
+                    WorkspaceModule::class, $alias, $alias, $root, $alias, $alias, $typeField, $purchaseParam,
+                    WorkspaceModuleCode::Purchasing->value, WorkspaceModuleCode::Sales->value,
+                ))
+                ->setParameter($purchaseParam, array_map(static fn ($t) => $t->value, BusinessDocument::PURCHASE_TYPES));
+
+            return;
+        }
+
         $queryBuilder
             ->andWhere(\sprintf(
                 'EXISTS (SELECT 1 FROM %s %s WHERE %s.workspace = %s.workspace AND %s.code IN (:%s) AND %s.enabled = true)',
                 WorkspaceModule::class, $alias, $alias, $root, $alias, $codeParam, $alias,
             ))
             ->setParameter($codeParam, array_map(static fn ($m) => $m->value, $requires->modules));
+    }
+
+    /** @param class-string $resourceClass */
+    private function byDocumentType(string $resourceClass): ?ModuleByDocumentType
+    {
+        $attributes = (new \ReflectionClass($resourceClass))->getAttributes(ModuleByDocumentType::class);
+
+        return $attributes === [] ? null : $attributes[0]->newInstance();
     }
 
     /** @param class-string $resourceClass */

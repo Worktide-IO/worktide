@@ -51,7 +51,8 @@ final class PortalSalesDocumentsController
     {
         $this->assertEnabled();
         $documents = $this->em->getRepository(BusinessDocument::class)->findBy(
-            ['customer' => $this->portal->customer(), 'status' => self::VISIBLE],
+            // Purchase orders to a partner that is also a customer stay internal.
+            ['customer' => $this->portal->customer(), 'status' => self::VISIBLE, 'type' => BusinessDocument::SALES_TYPES],
             ['documentDate' => 'DESC', 'number' => 'DESC'],
             500,
         );
@@ -66,6 +67,7 @@ final class PortalSalesDocumentsController
         $document = Uuid::isValid($id) ? $this->em->find(BusinessDocument::class, Uuid::fromString($id)) : null;
         if ($document === null
             || $document->getCustomer() !== $this->portal->customer()
+            || !\in_array($document->getType(), BusinessDocument::SALES_TYPES, true)
             || !\in_array($document->getStatus(), self::VISIBLE, true)) {
             throw new NotFoundHttpException('Document not found.');
         }

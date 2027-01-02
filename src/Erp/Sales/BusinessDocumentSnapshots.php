@@ -20,7 +20,8 @@ final class BusinessDocumentSnapshots
 
         return [
             'name' => $customer->getLegalName() ?? $customer->getName(),
-            'customerNumber' => $customer->getCustomerNumber(),
+            // Our customer number means nothing to a supplier.
+            'customerNumber' => $document->getType()->isPurchase() ? null : $customer->getCustomerNumber(),
             'vatId' => $customer->getVatId(),
             'taxNumber' => $customer->getTaxNumber(),
             'isCompany' => $customer->isCompany(),
@@ -32,7 +33,7 @@ final class BusinessDocumentSnapshots
     public static function paymentTermText(BusinessDocument $document): ?string
     {
         $term = $document->getPaymentTerm();
-        if ($term === null || !\in_array($document->getType(), [BusinessDocumentType::Invoice, BusinessDocumentType::Order, BusinessDocumentType::Quote], true)) {
+        if ($term === null || !\in_array($document->getType(), [BusinessDocumentType::Invoice, BusinessDocumentType::Order, BusinessDocumentType::Quote, BusinessDocumentType::PurchaseOrder], true)) {
             return null;
         }
 

@@ -29,6 +29,7 @@ final class BusinessDocumentConverter
         'order' => [T::DeliveryNote, T::Invoice],
         'delivery_note' => [T::Invoice],
         'invoice' => [T::CreditNote],
+        'purchase_order' => [T::GoodsReceipt],
     ];
 
     public function __construct(private readonly EntityManagerInterface $em) {}

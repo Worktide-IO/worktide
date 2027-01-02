@@ -43,7 +43,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\UniqueConstraint(name: 'tax_code_workspace_code_uniq', columns: ['workspace_id', 'code'])]
 #[ORM\Index(name: 'tax_code_country_idx', columns: ['workspace_id', 'country', 'category'])]
 #[ORM\HasLifecycleCallbacks]
-#[RequiresModule(WorkspaceModuleCode::Sales)]
+#[RequiresModule(WorkspaceModuleCode::Sales, WorkspaceModuleCode::Purchasing)]
 #[UniqueEntity(fields: ['workspace', 'code'], message: 'This tax code already exists.')]
 #[ApiResource(
     shortName: 'TaxCode',
@@ -62,7 +62,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(
             security: "is_granted('ROLE_USER')",
-            securityPostDenormalize: "is_granted('workspace.manage_settings', object.getWorkspace()) and is_granted('module:sales', object.getWorkspace())",
+            securityPostDenormalize: "is_granted('workspace.manage_settings', object.getWorkspace()) and (is_granted('module:sales', object.getWorkspace()) or is_granted('module:purchasing', object.getWorkspace()))",
         ),
         new Patch(
             security: "is_granted('workspace.manage_settings', object.getWorkspace())",

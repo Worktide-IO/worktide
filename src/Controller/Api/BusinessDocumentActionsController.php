@@ -8,7 +8,6 @@ use App\Entity\BusinessDocument;
 use App\Entity\Channel;
 use App\Entity\CompanyProfile;
 use App\Entity\Enum\BusinessDocumentType;
-use App\Entity\Enum\Capability;
 use App\Entity\TaxCode;
 use App\Entity\User;
 use App\Erp\Sales\BusinessDocumentCanceller;
@@ -39,6 +38,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *   POST /v1/business_documents/{id}/post      draft → posted (number, freeze)   sales_document.post
  *   POST /v1/business_documents/{id}/convert   {"type": "invoice"} → new draft   sales_document.create
  *   POST /v1/business_documents/{id}/cancel    posted → cancelled (+ storno)     sales_document.cancel
+ *
+ * Purchase orders and goods receipts: purchasing.create to draft and convert,
+ * purchasing.approve to post, send and cancel (BusinessDocumentType::capability).
  *   GET  /v1/business_documents/{id}/tax_suggestions   treatment + fitting codes
  *   GET  /v1/business_documents/{id}/pdf       archived PDF (posted) or preview (draft)
  *
@@ -65,7 +67,7 @@ final class BusinessDocumentActionsController
     #[Route(path: '/v1/business_documents/{id}/post', name: 'api_business_document_post', requirements: ['id' => self::REQ], methods: ['POST'])]
     public function post(string $id): JsonResponse
     {
-        $document = $this->document($id, Capability::SalesDocumentPost);
+        $document = $this->document($id, 'post');
 
         return $this->run(function () use ($document): JsonResponse {
             $this->poster->post($document, $this->user());
@@ -78,7 +80,7 @@ final class BusinessDocumentActionsController
     #[Route(path: '/v1/business_documents/{id}/convert', name: 'api_business_document_convert', requirements: ['id' => self::REQ], methods: ['POST'])]
     public function convert(string $id, Request $request): JsonResponse
     {
-        $document = $this->document($id, Capability::SalesDocumentCreate);
+        $document = $this->document($id, 'create');
         $body = json_decode($request->getContent() ?: '{}', true);
         $target = \is_array($body) && \is_string($body['type'] ?? null) ? BusinessDocumentType::tryFrom($body['type']) : null;
         if ($target === null) {
@@ -91,7 +93,7 @@ final class BusinessDocumentActionsController
     #[Route(path: '/v1/business_documents/{id}/cancel', name: 'api_business_document_cancel', requirements: ['id' => self::REQ], methods: ['POST'])]
     public function cancel(string $id): JsonResponse
     {
-        $document = $this->document($id, Capability::SalesDocumentCancel);
+        $document = $this->document($id, 'cancel');
 
         return $this->run(function () use ($document): JsonResponse {
             $storno = $this->canceller->cancel($document, $this->user());
@@ -173,7 +175,7 @@ final class BusinessDocumentActionsController
     #[Route(path: '/v1/business_documents/{id}/email', name: 'api_business_document_email_draft', requirements: ['id' => self::REQ], methods: ['GET'])]
     public function emailDraft(string $id): JsonResponse
     {
-        $document = $this->document($id, Capability::SalesDocumentPost);
+        $document = $this->document($id, 'post');
 
         return new JsonResponse($this->mailer->draft($document, $this->user()));
     }
@@ -181,7 +183,7 @@ final class BusinessDocumentActionsController
     #[Route(path: '/v1/business_documents/{id}/email', name: 'api_business_document_email', requirements: ['id' => self::REQ], methods: ['POST'])]
     public function email(string $id, Request $request): JsonResponse
     {
-        $document = $this->document($id, Capability::SalesDocumentPost);
+        $document = $this->document($id, 'post');
         $body = json_decode($request->getContent() ?: '{}', true);
         $body = \is_array($body) ? $body : [];
         $channelId = \is_string($body['channel'] ?? null) ? basename($body['channel']) : '';
@@ -248,7 +250,8 @@ final class BusinessDocumentActionsController
         ];
     }
 
-    private function document(string $id, ?Capability $capability): BusinessDocument
+    /** @param 'create'|'post'|'cancel'|null $action the type decides which right that needs */
+    private function document(string $id, ?string $action): BusinessDocument
     {
         if (!$this->user() instanceof User) {
             throw new AccessDeniedHttpException();
@@ -256,10 +259,10 @@ final class BusinessDocumentActionsController
         $document = $this->em->find(BusinessDocument::class, Uuid::fromString($id));
         if ($document === null
             || !$this->security->isGranted(WorktidePermission::VIEW, $document->getWorkspace())
-            || !$this->security->isGranted('module:sales', $document->getWorkspace())) {
+            || !$this->security->isGranted($document->moduleAttribute(), $document->getWorkspace())) {
             throw new NotFoundHttpException('Document not found.');
         }
-        if ($capability !== null && !$this->security->isGranted($capability->value, $document->getWorkspace())) {
+        if ($action !== null && !$this->security->isGranted($document->getType()->capability($action)->value, $document->getWorkspace())) {
             throw new AccessDeniedHttpException('You are not allowed to do this with documents.');
         }
 

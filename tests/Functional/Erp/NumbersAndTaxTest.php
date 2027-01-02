@@ -81,7 +81,8 @@ final class NumbersAndTaxTest extends WebTestCase
 
         $types = array_map(static fn (NumberRange $r) => $r->getDocumentType(), $this->ranges($ctx['ws']));
         self::assertEqualsCanonicalizing([BusinessDocumentType::PurchaseOrder, BusinessDocumentType::GoodsReceipt], $types);
-        self::assertSame([], $this->taxCodes($ctx['ws']), 'tax codes belong to sales');
+        // Purchase order lines carry tax codes too (E6b).
+        self::assertGreaterThan(0, \count($this->taxCodes($ctx['ws'])), 'purchase lines need tax codes');
     }
 
     // --- allocation -------------------------------------------------------------

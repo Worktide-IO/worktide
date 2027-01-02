@@ -35,6 +35,10 @@ use Symfony\Component\Uid\Uuid;
  * reserved. Orders do not need stock to be posted (back orders are normal),
  * deliveries do: stock never goes below zero.
  *
+ * Coming in (E6b): a posted goods receipt books its tracked lines into its
+ * warehouse; cancelling it takes out what it brought, if still there. On
+ * order: what posted purchase orders still expect — ordered minus received.
+ *
  * Checks run before the caller's transaction (assert*), bookings inside it
  * (book, reverse): a refusal inside would close the entity manager.
  */
@@ -105,6 +109,39 @@ final class DocumentStock
         return $out;
     }
 
+    /**
+     * Quantity on order per product (binary id → decimal string): per line
+     * of a posted purchase order, ordered minus what posted goods receipts
+     * took from it, never below zero (over-delivery does not count twice).
+     *
+     * @param list<string> $productIds binary uuids
+     *
+     * @return array<string, string>
+     */
+    public function onOrder(array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+        $rows = $this->em->getConnection()->fetchAllAssociative(
+            "SELECT l.product_id, SUM(GREATEST(l.quantity -
+                    COALESCE((SELECT SUM(t.quantity) FROM business_document_lines t JOIN business_documents td ON td.id = t.document_id
+                               WHERE t.source_line_id = l.id AND td.status = 'posted' AND td.type = 'goods_receipt'), 0), 0)) AS on_order
+               FROM business_document_lines l
+               JOIN business_documents d ON d.id = l.document_id
+              WHERE d.type = 'purchase_order' AND d.status = 'posted' AND l.line_type = 'item' AND l.product_id IN (?)
+              GROUP BY l.product_id",
+            [$productIds],
+            [ArrayParameterType::BINARY],
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r['product_id']] = StockLedger::format(BigDecimal::of((string) $r['on_order']));
+        }
+
+        return $out;
+    }
+
     /** @return list<StockBooking> what posting the document books */
     private function outgoing(BusinessDocument $document): array
     {
@@ -140,6 +177,11 @@ final class DocumentStock
     private function bookings(BusinessDocument $document, bool $reverse): array
     {
         $type = $document->getType();
+        if ($type === BusinessDocumentType::GoodsReceipt) {
+            return $this->modules->isEnabled($document->getWorkspace(), WorkspaceModuleCode::Inventory)
+                ? $this->receipts($document, $reverse)
+                : [];
+        }
         if (!\in_array($type, [BusinessDocumentType::DeliveryNote, BusinessDocumentType::Invoice], true)
             || !$this->modules->isEnabled($document->getWorkspace(), WorkspaceModuleCode::Inventory)) {
             return [];
@@ -221,6 +263,50 @@ final class DocumentStock
     }
 
     /**
+     * A goods receipt brings in each tracked line's quantity; its
+     * cancellation takes out what it booked in (nothing for a receipt posted
+     * before stock was tracked), from the warehouse it went into.
+     *
+     * @return list<StockBooking>
+     */
+    private function receipts(BusinessDocument $document, bool $reverse): array
+    {
+        /** @var array<string, array{0: Product, 1: BigDecimal}> $in */
+        $in = [];
+        foreach ($document->getLines() as $line) {
+            \assert($line instanceof BusinessDocumentLine);
+            $product = $line->getProduct();
+            if (!$line->isItem() || $product === null || !$product->isStockTracked()) {
+                continue;
+            }
+            $key = $product->getId()->toRfc4122();
+            $in[$key] ??= [$product, BigDecimal::zero()];
+            $in[$key][1] = $in[$key][1]->plus($line->getQuantity());
+        }
+
+        $warehouse = null;
+        $bookings = [];
+        $day = $reverse ? new \DateTimeImmutable('today') : ($document->getServiceDate() ?? $document->getDocumentDate());
+        foreach ($in as [$product, $q]) {
+            if ($reverse) {
+                $booked = $this->em->getConnection()->fetchOne(
+                    "SELECT SUM(quantity) FROM stock_movements WHERE product_id = ? AND document_id = ? AND reason = 'receipt'",
+                    [$product->getId()->toBinary(), $document->getId()->toBinary()],
+                );
+                $q = BigDecimal::min($q, BigDecimal::of($booked === null || $booked === false ? '0' : (string) $booked));
+            }
+            if (!$q->isPositive()) {
+                continue;
+            }
+            $warehouse ??= $this->warehouseFor($document, $reverse, StockMovementReason::Receipt)
+                ?? throw new DocumentRuleException('Choose a warehouse.');
+            $bookings[] = new StockBooking($product, $warehouse, $reverse ? $q->negated() : $q, StockMovementReason::Receipt, $day, $document, $reverse ? 'Storno' : null);
+        }
+
+        return $bookings;
+    }
+
+    /**
      * Net quantity of the article the journal booked out for one document,
      * or for all documents that took from an order's lines.
      */
@@ -246,12 +332,13 @@ final class DocumentStock
 
     /**
      * Posting: the document's warehouse, else the default. Reverse: where
-     * this document booked from, so goods return where they left.
+     * this document booked, so goods return where they left (or leave where
+     * they came in).
      */
-    private function warehouseFor(BusinessDocument $document, bool $reverse): ?Warehouse
+    private function warehouseFor(BusinessDocument $document, bool $reverse, StockMovementReason $reason = StockMovementReason::Delivery): ?Warehouse
     {
         if ($reverse) {
-            $last = $this->em->getRepository(StockMovement::class)->findOneBy(['document' => $document, 'reason' => StockMovementReason::Delivery], ['createdAt' => 'DESC']);
+            $last = $this->em->getRepository(StockMovement::class)->findOneBy(['document' => $document, 'reason' => $reason], ['createdAt' => 'DESC']);
             if ($last !== null) {
                 return $last->getWarehouse();
             }

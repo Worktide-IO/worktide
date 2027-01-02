@@ -20,6 +20,7 @@ use App\Entity\Enum\WorkspaceModuleCode;
 use App\Entity\Trait\EntityIdTrait;
 use App\Entity\Trait\TimestampableTrait;
 use App\Entity\Trait\WorkspaceScopedTrait;
+use App\Module\ModuleByDocumentType;
 use App\Module\RequiresModule;
 use App\Validator\FixedAfterCreate;
 use Brick\Math\BigDecimal;
@@ -45,7 +46,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Table(name: 'business_document_lines')]
 #[ORM\Index(name: 'business_document_line_doc_idx', columns: ['document_id', 'position'])]
 #[ORM\HasLifecycleCallbacks]
-#[RequiresModule(WorkspaceModuleCode::Sales)]
+#[RequiresModule(WorkspaceModuleCode::Sales, WorkspaceModuleCode::Purchasing)]
+#[ModuleByDocumentType('document.type')]
 #[FixedAfterCreate(fields: ['document'])]
 #[ApiResource(
     shortName: 'BusinessDocumentLine',
@@ -61,13 +63,13 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Get(security: "is_granted('VIEW', object.getWorkspace())"),
         new Post(
             security: "is_granted('ROLE_USER')",
-            securityPostDenormalize: "object.getDocument() === null or is_granted('sales_document.create', object.getDocument().getWorkspace())",
+            securityPostDenormalize: "object.getDocument() === null or is_granted(object.getDocument().writeCapability(), object.getDocument().getWorkspace())",
         ),
         new Patch(
-            security: "is_granted('sales_document.create', object.getWorkspace())",
-            securityPostDenormalize: "is_granted('sales_document.create', object.getWorkspace())",
+            security: "is_granted(object.getDocument().writeCapability(), object.getWorkspace())",
+            securityPostDenormalize: "is_granted(object.getDocument().writeCapability(), object.getWorkspace())",
         ),
-        new Delete(security: "is_granted('sales_document.create', object.getWorkspace())"),
+        new Delete(security: "is_granted(object.getDocument().writeCapability(), object.getWorkspace())"),
     ],
     order: ['position' => 'ASC'],
     paginationEnabled: false,

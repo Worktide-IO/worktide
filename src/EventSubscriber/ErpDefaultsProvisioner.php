@@ -57,7 +57,8 @@ final class ErpDefaultsProvisioner
                 }
             }
             // Payments needs the "not taxable" code for dunning fees; an existing sales workspace gets it here.
-            if (\in_array($module->getCode(), [WorkspaceModuleCode::Sales, WorkspaceModuleCode::Payments], true)) {
+            // Purchase order lines carry tax codes as well.
+            if (\in_array($module->getCode(), [WorkspaceModuleCode::Sales, WorkspaceModuleCode::Payments, WorkspaceModuleCode::Purchasing], true)) {
                 $this->ensureTaxCodes($em, $workspace);
             }
             if ($module->getCode() === WorkspaceModuleCode::Payments) {

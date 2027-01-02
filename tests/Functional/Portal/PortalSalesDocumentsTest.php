@@ -54,6 +54,14 @@ final class PortalSalesDocumentsTest extends WebTestCase
         $cancelled = $this->document($ctx, $ctx['x'], BusinessDocumentType::Invoice, post: true);
         $storno = self::getContainer()->get(BusinessDocumentCanceller::class)->cancel($cancelled, $ctx['admin']);
         $this->em->flush();
+        // A customer who also supplies us: our purchase orders to them stay internal (E6b).
+        foreach ([\App\Entity\Enum\WorkspaceModuleCode::Inventory, \App\Entity\Enum\WorkspaceModuleCode::Purchasing] as $code) {
+            $m = (new \App\Entity\WorkspaceModule())->setCode($code);
+            $m->setWorkspace($this->managed($ctx['ws']));
+            $this->em->persist($m);
+        }
+        $this->em->flush();
+        $purchase = $this->document($ctx, $ctx['x'], BusinessDocumentType::PurchaseOrder, post: true);
 
         $this->portalGet('/v1/portal/sales_documents', $ctx['tokenX']);
         self::assertSame(200, $this->responseStatus(), $this->rawBody());
@@ -77,9 +85,9 @@ final class PortalSalesDocumentsTest extends WebTestCase
         self::assertSame($archived, $this->client->getResponse()->getContent(), 'the archived PDF, not a re-render');
         self::assertStringContainsString('attachment', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
 
-        foreach ([$draft, $other] as $hidden) {
+        foreach ([$draft, $other, $purchase] as $hidden) {
             $this->portalGet('/v1/portal/sales_documents/' . $hidden->getId()->toRfc4122() . '/pdf', $ctx['tokenX']);
-            self::assertSame(404, $this->responseStatus(), 'draft / other customer');
+            self::assertSame(404, $this->responseStatus(), 'draft / other customer / purchase order');
         }
     }
 

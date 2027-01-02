@@ -49,6 +49,33 @@ enum BusinessDocumentType: string
         };
     }
 
+    /** Bought in, not sold: purchase orders and goods receipts (E6b). */
+    public function isPurchase(): bool
+    {
+        return $this->module() === WorkspaceModuleCode::Purchasing;
+    }
+
+    /**
+     * The right an action on documents of this type needs: drafting
+     * (create, edit, delete, convert), posting and sending, cancelling.
+     * Purchasing drafts with purchasing.create; ordering from the supplier,
+     * receiving and cancelling are purchasing.approve.
+     *
+     * @param 'create'|'post'|'cancel' $action
+     */
+    public function capability(string $action): Capability
+    {
+        if ($this->isPurchase()) {
+            return $action === 'create' ? Capability::PurchasingCreate : Capability::PurchasingApprove;
+        }
+
+        return match ($action) {
+            'create' => Capability::SalesDocumentCreate,
+            'post' => Capability::SalesDocumentPost,
+            'cancel' => Capability::SalesDocumentCancel,
+        };
+    }
+
     public function defaultResetPolicy(): NumberRangeResetPolicy
     {
         return NumberRangeResetPolicy::Yearly;

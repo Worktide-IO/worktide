@@ -24,6 +24,8 @@ type:
   credit_note: Gutschrift
   cancellation: Stornorechnung
   dunning_notice: Mahnung
+  purchase_order: Bestellung
+  goods_receipt: Wareneingang
 number:
   quote: Angebotsnummer
   order: Auftragsnummer
@@ -32,6 +34,8 @@ number:
   credit_note: Gutschriftsnummer
   cancellation: Stornonummer
   dunning_notice: Mahnungsnummer
+  purchase_order: Bestellnummer
+  goods_receipt: Wareneingangsnummer
 col:
   pos: Pos.
   description: Bezeichnung
